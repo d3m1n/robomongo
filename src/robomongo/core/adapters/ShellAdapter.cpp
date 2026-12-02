@@ -1,0 +1,365 @@
+#include "ShellAdapter.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QDebug>
+
+#include <nlohmann/json.hpp>
+
+using json = nlohmann::json;
+
+namespace robomongo {
+namespace adapters {
+
+constexpr int PROTOCOL_VERSION = 1;
+
+ShellAdapter::ShellAdapter(QObject* parent) : QObject(parent) {
+    _bridgeScriptPath = findBridgeScriptPath();
+}
+
+ShellAdapter::~ShellAdapter() {
+    std::lock_guard<std::mutex> lock(_sessionsMutex);
+    for (auto& [id, proc] : _sessions) {
+        if (proc && proc->process && proc->process->state() != QProcess::NotRunning) {
+            proc->process->kill();
+            proc->process->waitForFinished(1000);
+        }
+    }
+}
+
+std::string ShellAdapter::findBridgeScriptPath() const {
+    // Search order:
+    // 1. App directory / bridge / bridge.js
+    // 2. Source root / poc / mongosh-ipc / bridge / bridge.js
+    // 3. Current working directory / bridge / bridge.js
+    
+    QString appDir = QCoreApplication::applicationDirPath();
+    QString p1 = appDir + "/bridge/bridge.js";
+    if (QFileInfo::exists(p1)) return p1.toStdString();
+
+    QString p2 = appDir + "/../../poc/mongosh-ipc/bridge/bridge.js";
+    if (QFileInfo::exists(p2)) return QFileInfo(p2).canonicalFilePath().toStdString();
+
+    QString p3 = QDir::currentPath() + "/poc/mongosh-ipc/bridge/bridge.js";
+    if (QFileInfo::exists(p3)) return QFileInfo(p3).canonicalFilePath().toStdString();
+
+    return "poc/mongosh-ipc/bridge/bridge.js";
+}
+
+void ShellAdapter::setMongoshPath(const std::string& path) {
+    _mongoshPath = path;
+}
+
+void ShellAdapter::setMongoshArgs(const std::vector<std::string>& args) {
+    _mongoshArgs = args;
+}
+
+void ShellAdapter::setOutputCallback(OutputCallback cb) {
+    _outputCallback = cb;
+}
+
+bool ShellAdapter::isRunning() const {
+    std::lock_guard<std::mutex> lock(_sessionsMutex);
+    return !_sessions.empty();
+}
+
+std::size_t ShellAdapter::activeSessionCount() const {
+    std::lock_guard<std::mutex> lock(_sessionsMutex);
+    return _sessions.size();
+}
+
+Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& params) {
+    auto sp = std::make_shared<SessionProcess>();
+    sp->id = _nextSessionId++;
+    sp->session.id = sp->id;
+    sp->session.uri = params.uri;
+    sp->session.authDatabase = params.authDatabase;
+    sp->session.currentDatabase = params.authDatabase;
+    sp->session.createdAt = std::chrono::system_clock::now();
+    sp->session.lastActivity = sp->session.createdAt;
+
+    sp->process = std::make_unique<QProcess>();
+
+    // Build process command line
+    QString program = QString::fromStdString(_mongoshPath);
+    QStringList args;
+    
+    for (const auto& arg : _mongoshArgs) {
+        args << QString::fromStdString(arg);
+    }
+    
+    args << "--quiet";
+    args << "--file" << QString::fromStdString(_bridgeScriptPath);
+    args << QString::fromStdString(params.uri);
+
+    // Setup output handlers
+    QObject::connect(sp->process.get(), &QProcess::readyReadStandardOutput, [sp, this]() {
+        QByteArray data = sp->process->readAllStandardOutput();
+        std::string text = data.toStdString();
+        
+        std::lock_guard<std::mutex> lock(sp->mutex);
+        sp->buffer += text;
+
+        size_t pos;
+        while ((pos = sp->buffer.find('\n')) != std::string::npos) {
+            std::string line = sp->buffer.substr(0, pos);
+            sp->buffer.erase(0, pos + 1);
+
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.empty()) continue;
+
+            handleProcessOutput(*sp, line);
+        }
+    });
+
+    sp->process->start(program, args);
+    if (!sp->process->waitForStarted(5000)) {
+        return Result<ShellSessionId>::failure("Failed to start mongosh process: " + sp->process->errorString().toStdString());
+    }
+
+    // Wait for ready frame
+    auto readyRes = waitForResponse(*sp, std::chrono::seconds(10));
+    if (!readyRes.ok) {
+        sp->process->kill();
+        return Result<ShellSessionId>::failure("mongosh bridge startup failed: " + readyRes.error);
+    }
+
+    sp->ready = true;
+    sp->session.connected = true;
+
+    // Authenticate if credentials supplied
+    if (params.username && !params.username->empty()) {
+        json authReq = {
+            {"protocolVersion", PROTOCOL_VERSION},
+            {"id", ++sp->seq},
+            {"sessionId", std::to_string(sp->id)},
+            {"op", "auth"},
+            {"payload", {
+                {"user", *params.username},
+                {"password", params.password.value_or("")},
+                {"authDb", params.authDatabase},
+                {"mechanism", params.authMechanism.value_or("SCRAM-SHA-256")}
+            }}
+        };
+
+        auto sendRes = sendRequest(*sp, authReq.dump());
+        if (!sendRes.ok) return Result<ShellSessionId>::failure(sendRes.error);
+
+        auto authRes = waitForResponse(*sp, std::chrono::seconds(15));
+        if (!authRes.ok) return Result<ShellSessionId>::failure("Authentication failed: " + authRes.error);
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(_sessionsMutex);
+        _sessions[sp->id] = sp;
+    }
+
+    return Result<ShellSessionId>::success(sp->id);
+}
+
+Result<void> ShellAdapter::closeSession(ShellSessionId sessionId) {
+    std::shared_ptr<SessionProcess> sp;
+    {
+        std::lock_guard<std::mutex> lock(_sessionsMutex);
+        auto it = _sessions.find(sessionId);
+        if (it == _sessions.end()) {
+            return Result<void>::failure("Session not found");
+        }
+        sp = it->second;
+        _sessions.erase(it);
+    }
+
+    if (sp && sp->process && sp->process->state() != QProcess::NotRunning) {
+        json quitReq = {
+            {"protocolVersion", PROTOCOL_VERSION},
+            {"id", ++sp->seq},
+            {"sessionId", std::to_string(sp->id)},
+            {"op", "quit"}
+        };
+        sendRequest(*sp, quitReq.dump());
+        sp->process->waitForFinished(2000);
+        if (sp->process->state() != QProcess::NotRunning) {
+            sp->process->kill();
+        }
+    }
+
+    return Result<void>::success({});
+}
+
+Result<ShellSession> ShellAdapter::getSession(ShellSessionId sessionId) {
+    std::lock_guard<std::mutex> lock(_sessionsMutex);
+    auto it = _sessions.find(sessionId);
+    if (it == _sessions.end()) {
+        return Result<ShellSession>::failure("Session not found");
+    }
+    return Result<ShellSession>::success(it->second->session);
+}
+
+std::vector<ShellSessionId> ShellAdapter::listSessions() const {
+    std::lock_guard<std::mutex> lock(_sessionsMutex);
+    std::vector<ShellSessionId> result;
+    for (const auto& [id, _] : _sessions) {
+        result.push_back(id);
+    }
+    return result;
+}
+
+Result<ShellExecuteResult> ShellAdapter::execute(
+    ShellSessionId sessionId,
+    const std::string& code,
+    const ShellExecuteOptions& opts
+) {
+    std::shared_ptr<SessionProcess> sp;
+    {
+        std::lock_guard<std::mutex> lock(_sessionsMutex);
+        auto it = _sessions.find(sessionId);
+        if (it == _sessions.end()) {
+            return Result<ShellExecuteResult>::failure("Session not found");
+        }
+        sp = it->second;
+    }
+
+    sp->session.lastActivity = std::chrono::system_clock::now();
+
+    json execReq = {
+        {"protocolVersion", PROTOCOL_VERSION},
+        {"id", ++sp->seq},
+        {"sessionId", std::to_string(sp->id)},
+        {"op", "eval"},
+        {"payload", {
+            {"code", code},
+            {"mode", opts.mode == ShellExecuteOptions::Mode::Script ? "script" : "expression"},
+            {"canonical", opts.canonicalEjson}
+        }}
+    };
+
+    auto sendRes = sendRequest(*sp, execReq.dump());
+    if (!sendRes.ok) return Result<ShellExecuteResult>::failure(sendRes.error);
+
+    auto timeout = opts.timeout.value_or(std::chrono::milliseconds(30000));
+    auto resStr = waitForResponse(*sp, timeout);
+    if (!resStr.ok) return Result<ShellExecuteResult>::failure(resStr.error);
+
+    try {
+        auto parsed = json::parse(*resStr.value);
+        if (!parsed.value("ok", false)) {
+            std::string errMsg = "Execution failed";
+            if (parsed.contains("error") && parsed["error"].is_object()) {
+                errMsg = parsed["error"].value("message", errMsg);
+            }
+            return Result<ShellExecuteResult>::failure(errMsg);
+        }
+
+        ShellExecuteResult result;
+        result.value = parsed.value("value", "");
+        result.typename_ = parsed.value("typename", "unknown");
+        result.isPromise = parsed.value("isPromise", false);
+        result.exhausted = parsed.value("exhausted", false);
+
+        return Result<ShellExecuteResult>::success(result);
+    } catch (const std::exception& e) {
+        return Result<ShellExecuteResult>::failure(std::string("JSON parse error on response: ") + e.what());
+    }
+}
+
+Result<void> ShellAdapter::interrupt(ShellSessionId sessionId) {
+    std::shared_ptr<SessionProcess> sp;
+    {
+        std::lock_guard<std::mutex> lock(_sessionsMutex);
+        auto it = _sessions.find(sessionId);
+        if (it == _sessions.end()) return Result<void>::failure("Session not found");
+        sp = it->second;
+    }
+
+    // mongosh IPC bridge interrupts by process kill / restart
+    return killSession(sessionId);
+}
+
+Result<void> ShellAdapter::killSession(ShellSessionId sessionId) {
+    return closeSession(sessionId);
+}
+
+Result<std::vector<std::string>> ShellAdapter::getHistory(ShellSessionId sessionId) {
+    std::lock_guard<std::mutex> lock(_sessionsMutex);
+    auto it = _sessions.find(sessionId);
+    if (it == _sessions.end()) return Result<std::vector<std::string>>::failure("Session not found");
+    return Result<std::vector<std::string>>::success(it->second->session.history);
+}
+
+Result<void> ShellAdapter::addToHistory(ShellSessionId sessionId, const std::string& code) {
+    std::lock_guard<std::mutex> lock(_sessionsMutex);
+    auto it = _sessions.find(sessionId);
+    if (it == _sessions.end()) return Result<void>::failure("Session not found");
+    it->second->session.history.push_back(code);
+    return Result<void>::success({});
+}
+
+Result<void> ShellAdapter::clearHistory(ShellSessionId sessionId) {
+    std::lock_guard<std::mutex> lock(_sessionsMutex);
+    auto it = _sessions.find(sessionId);
+    if (it == _sessions.end()) return Result<void>::failure("Session not found");
+    it->second->session.history.clear();
+    return Result<void>::success({});
+}
+
+Result<void> ShellAdapter::sendRequest(SessionProcess& proc, const std::string& jsonReq) {
+    if (!proc.process || proc.process->state() != QProcess::Running) {
+        return Result<void>::failure("mongosh process is not running");
+    }
+
+    std::string message = "REQ " + jsonReq + "\n";
+    qint64 bytesWritten = proc.process->write(message.c_str(), message.length());
+    if (bytesWritten != static_cast<qint64>(message.length())) {
+        return Result<void>::failure("Failed to write request to mongosh process stdin");
+    }
+
+    return Result<void>::success({});
+}
+
+Result<std::string> ShellAdapter::waitForResponse(SessionProcess& proc, std::chrono::milliseconds timeout) {
+    std::unique_lock<std::mutex> lock(proc.mutex);
+    proc.responseReady = false;
+    proc.pendingResponse.clear();
+
+    if (!proc.cv.wait_for(lock, timeout, [&proc]() { return proc.responseReady; })) {
+        return Result<std::string>::failure("Timed out waiting for response from mongosh process");
+    }
+
+    return Result<std::string>::success(proc.pendingResponse);
+}
+
+void ShellAdapter::handleProcessOutput(SessionProcess& proc, const std::string& line) {
+    if (line.rfind("RES ", 0) == 0) {
+        proc.pendingResponse = line.substr(4);
+        proc.responseReady = true;
+        proc.cv.notify_all();
+    } else if (line.rfind("SYS ", 0) == 0) {
+        std::string sysJson = line.substr(4);
+        try {
+            auto j = json::parse(sysJson);
+            if (j.value("op", "") == "ready") {
+                proc.pendingResponse = sysJson;
+                proc.responseReady = true;
+                proc.cv.notify_all();
+            }
+        } catch (...) {}
+    } else if (line.rfind("OUT ", 0) == 0) {
+        if (_outputCallback) {
+            std::string outJson = line.substr(4);
+            try {
+                auto j = json::parse(outJson);
+                ShellOutput output;
+                output.stdoutText = j.value("text", "");
+                output.sessionId = std::to_string(proc.id);
+                _outputCallback(output);
+            } catch (...) {}
+        }
+    }
+}
+
+}  // namespace adapters
+}  // namespace robomongo

@@ -49,8 +49,8 @@ endif()
 # vcpkg-based dependencies (modern stack)
 # ============================================================================
 # The vcpkg toolchain file provides find_package for:
-#   - qt6-base, qt6-webengine, qt6-tools, qt6-svg
-#   - mongo::bsoncxx_shared, mongo::mongocxx_shared
+#   - qt5-base, qt5-svg, qt5-tools (Qt 5.15 LTS)
+#   - bsoncxx, mongocxx (mongo-cxx-driver 4.4.0)
 #   - openssl, libssh2, nlohmann_json, fmt, gtest
 
 # Qt5 (using 5.15 LTS via vcpkg)
@@ -60,8 +60,6 @@ find_package(Qt5Widgets REQUIRED)
 find_package(Qt5PrintSupport REQUIRED)
 find_package(Qt5Network REQUIRED)
 find_package(Qt5Xml REQUIRED)
-# Qt5WebEngineWidgets is optional (requires ATL which may not be installed)
-find_package(Qt5WebEngineWidgets QUIET)
 find_package(Qt5Svg REQUIRED)
 
 # MongoDB modern driver (mongocxx 4.4.0 via vcpkg)
@@ -79,24 +77,14 @@ find_package(nlohmann_json REQUIRED)
 find_package(fmt REQUIRED)
 find_package(GTest REQUIRED)
 
+# QScintilla (editor component) - via vcpkg
+find_package(QScintilla REQUIRED)
+
 # ============================================================================
 # Legacy third-party (to be removed in Phase 3)
 # ============================================================================
-# These will be replaced by vcpkg packages / modern alternatives
-set(LIBSSH2_VERSION 1.11.1)
-if(SYSTEM_LINUX)
-    set(LIBSSH2_VERSION 1.11.1)
-endif()
-set(LIBSSH2_DIR src/third-party/libssh2-${LIBSSH2_VERSION})
-set(QSCINTILLA_VERSION 2.14.1)  # Qt6-compatible
-set(QSCINTILLA_DIR src/third-party/qscintilla-${QSCINTILLA_VERSION})
-set(GOOGLE_TEST_VERSION 1.14.0)
-set(GOOGLE_TEST_DIR src/third-party/googletest-${GOOGLE_TEST_VERSION})
-
-add_subdirectory(${LIBSSH2_DIR})
+# SSH tunnel implementation (to be replaced by adapter)
 add_subdirectory(src/robomongo/ssh)
-add_subdirectory(${QSCINTILLA_DIR})
-add_subdirectory(${GOOGLE_TEST_DIR})
 
 # ============================================================================
 # Core libraries

@@ -1,4 +1,4 @@
-# Adapters library
+#Adapters library
 cmake_minimum_required(VERSION 3.17)
 
 set(ADAPTER_SOURCES
@@ -7,10 +7,13 @@ set(ADAPTER_SOURCES
     ICredentialStore.h
     DpapiCredentialStore.h
     DpapiCredentialStore.cpp
+    ShellAdapter.h
+    ShellAdapter.cpp
 )
 
 # Find nlohmann_json for DpapiCredentialStore JSON serialization
 find_package(nlohmann_json REQUIRED)
+find_package(Qt5Core REQUIRED)
 
 # Create adapters library
 add_library(robomongo_adapters STATIC ${ADAPTER_SOURCES})
@@ -24,6 +27,8 @@ target_include_directories(robomongo_adapters
 
 target_link_libraries(robomongo_adapters PUBLIC
     nlohmann_json::nlohmann_json
+    Qt5::Core
+    Qt5::Network
 )
 
 # Windows-specific: link against Crypt32 for DPAPI

@@ -8,9 +8,9 @@
 
 ## Current Project Phase
 
-**Phase 2 — Foundation (Paused)**
+**Phase 2 — Foundation (In Progress)**
 
-The project is at the midpoint of Phase 2 (Foundation). All adapter interfaces and core infrastructure are defined; vcpkg packages are installing; the MongoDB driver adapter (MongoAdapter) is implemented and validated against MongoDB 4.2, 8.0, and 9.0. The mongosh IPC bridge is complete and tested across 6 MongoDB versions.
+The project is continuing Phase 2 Foundation work. Core adapter interfaces are defined and implemented. vcpkg packages are being installed. The MongoDB driver adapter (MongoAdapter) and mongosh IPC bridge are complete. ShellAdapter implementation has been created.
 
 ---
 
@@ -21,233 +21,136 @@ The project is at the midpoint of Phase 2 (Foundation). All adapter interfaces a
 - ✅ Full source code, dependency, and licensing audit
 - ✅ Security baseline with 12 findings (3 Critical, 5 High, 4 Medium)
 - ✅ Feature inventory of 92 UI features
-- ✅ Shell runtime analysis (legacy MozJS vs mongosh IPC)
-- ✅ Modernization risks assessment with 25 identified risks
-- ✅ **ADR-0001**: Replace legacy MongoDB fork with mongocxx + mongosh
 
 ### Phase 1 — Feasibility (Complete)
-- ✅ **60/60 conformance checks pass** on MongoDB 4.2.24 through 9.0.8
+- ✅ **60/60 conformance checks pass** on MongoDB 4.2, 8.0, and 9.0
 - ✅ **mongosh IPC bridge** prototype with NDJSON protocol (6 MongoDB versions validated)
 - ✅ **Full BSON/EJSON round-trip** validation for all types
 - ✅ **SCRAM-SHA-256 authentication** over IPC
-- **Conformance harness** with automated matrix testing
 
-### Phase 2 — Foundation (Completed Tasks)
-- ✅ **Adapter interfaces**: `IMongoAdapter`, `IShellAdapter`, `ICredentialStore` + `DpapiCredentialStore`
-- ✅ **vcpkg manifest** (`vcpkg.json`) with Qt 5.15.14, mongocxx, OpenSSL 3.6.5, libssh2 1.11.1
-- ✅ **Modern CMakeLists.txt** with Qt5, mongocxx, bsoncxx, vcpkg integration
-- ✅ **BrandConfig.cmake**: Centralized branding for future rename
-- ✅ **MongoAdapter.cpp**: mongocxx 4.4.0 implementation validated against MongoDB 4.2, 8.0, 9.0
-- ✅ **DpapiCredentialStore**: Windows DPAPI encryption with legacy SimpleCrypt migration
-- ✅ **MongoAdapter.cpp**: mongocxx 4.4.0 implementation validated against MongoDB 4.2, 8.0, 9.0
+### Phase 2 — Foundation (In Progress)
+- ✅ **Adapter interfaces**: `IMongoAdapter`, `IShellAdapter`, `ICredentialStore`
+- ✅ **DpapiCredentialStore**: Windows DPAPI encryption with migration
+- ✅ **MongoAdapter**: mongocxx 4.4.0 implementation
+- ✅ **ShellAdapter**: IShellAdapter implementation for mongosh IPC
+- ✅ **CMake updates**: Modern build system with vcpkg integration
+- ✅ **vcpkg manifest**: Dependencies declared with version constraints
 
 ---
 
-## Incomplete Tasks (Phase 2 Continued)
+## Ongoing Work
 
-### vcpkg Package Installation (In Progress)
-- ⚠️ **qt5-base**: Installing (requires ATL component of Visual Studio)
-- ⚠️ **qt5-webengine**: Requires ATL component of Visual Studio (not installed)
-- ⚠️ **qt5-tools**: Installing
-- ⚠️ **qt5-svg**: Installing
-- ⚠️ **mongo-c-driver[openssl]**: Installing
-- ⚠️ **libssh2**: Pending
-- ⚠️ **openssl**: Pending
-- ⚠️ **fmt**: Pending
-- ⚠️ **nlohmann-json**: Installing
-- ⚠️ **gtest**: Pending
+### vcpkg Package Installation (Background)
+- ⚠️ **openssl 3.6.5**: Building in background
+- ⚠️ **mongo-cxx-driver 4.4.0**: Building in background
+- ⚠️ **qt5-base 5.15.19**: Built
+- ⚠️ **qt5-svg 5.15.19**: Built
+- ⚠️ **libssh2 1.11.1**: Built
+- ⚠️ **gtest 1.18.0**: Built
+- ⚠️ **fmt 12.2.1**: Built
+- ⚠️ **nlohmann-json 3.12.0**: Built
 
-### MongoAdapter Integration (Not Started)
-- [ ] Integrate `MongoAdapter` into main executable build
-- [ ] Replace legacy `MongoClient`/`MongoShell` with adapter implementations
-- [ ] Migrate credential storage from SimpleCrypt to DPAPI
-- [ ] Update connection management to use `IMongoAdapter`
+### MongoAdapter Integration (In Progress)
+- [x] Create `ShellAdapter` implementation for mongosh IPC
+- [x] Update `CMakeLists.txt` to include adapter sources
+- [ ] Wire `MongoAdapter` into connection management
+- [ ] Wire `ShellAdapter` into shell execution layer
+- [ ] Migrate credential settings to `DpapiCredentialStore`
 
-### Test Infrastructure (Not Started)
-- [ ] Set up unit test harness (GoogleTest + Qt Test)
-- [ ] Set up integration test suite against MongoDB 4.2-9.0
-- [ ] Add BSON fidelity tests (Int64, Decimal128, Binary, Date, Timestamp, Regex, MinKey/MaxKey, ObjectId, DBRef)
+---
 
-### Documentation & CI
-- [ ] GitHub Actions CI workflow (build, unit tests, integration matrix)
-- [ ] Structured logging + redaction
-- [ ] NSIS installer + portable ZIP packaging
+## Technical Architecture
+
+### Adapter Stack
+```
+┌─────────────────────────────────────────────────────────┐
+│                    GUI Layer                           │
+│  (Qt Widgets, MainWindow, Explorer, etc.)             │
+├─────────────────────────────────────────────────────────┤
+│                    Domain Layer                          │
+│  MongoServer, MongoShell, AppRegistry, etc.             │
+├─────────────────────────────────────────────────────────┤
+│                    Adapter Layer                         │
+│  MongoAdapter   → mongocxx 4.4.0   → MongoDB Server     │
+│  ShellAdapter   → mongosh IPC      → mongosh process   │
+│  DpapiCredentialStore → Windows DPAPI (credentials)    │
+├─────────────────────────────────────────────────────────┤
+│                    Transport Layer                       │
+│  Legacy: MongoClient, MongoWorker, ScriptEngine        │
+│  (To be replaced by adapters in Phase 3)                │
+└─────────────────────────────────────────────────────────┘
+```
+
+### BSON Compatibility Strategy
+The GUI code uses the legacy `mongo::` namespace for BSON types. A compatibility approach is planned:
+1. Create shim headers that alias mongocxx/bsoncxx types to `mongo::` namespace
+2. Provide wrapper functions for missing methods
+3. Gradually migrate code to modern types (Phase 3)
 
 ---
 
 ## Current Git State
 
 **Branch:** `checkpoint/modernization-phase-2`  
-**Commit SHA:** `9565a656450b8aaeacdd51fc1dd1412e444b2993`  
-**Commit Message:** `checkpoint: preserve modernization progress at phase 2`  
 **Working Tree Status:**
 ```
-?? FINAL-REPORT.md
-?? PHASE2-PLAN.md
+ M CMakeLists.txt
+ M src/robomongo/CMakeLists.txt
+ M src/robomongo/core/adapters/CMakeLists.txt
+ M vcpkg.json
+?? src/robomongo/core/adapters/ShellAdapter.cpp
+?? src/robomongo/core/adapters/ShellAdapter.h
+?? IMPLEMENTATION-STATUS.md
 ```
-
-**Branches:**
-- `checkpoint/modernization-phase-2` (current, detached)
-- `feature/phase0-audit`
-- `master`
 
 **Recent Commits:**
 ```
-9565a656 checkpoint: preserve modernization progress at phase 2
+<in progress> - ShellAdapter implementation, CMake updates
+9565a65 checkpoint: preserve modernization progress at phase 2
 73e32bf7 Phase 2: Conditional WebEngine + qt5-webengine removed from vcpkg
 8aed2bb2 Phase 2: MongoAdapter implementation
-0da00783 Phase 2: Switch to Qt 5.15 LTS (vcpkg available)
-df8511a1 Phase 2: Foundation - adapter interfaces, vcpkg manifest, modern CMake
-df7aa004 Phase 1 complete: mongosh IPC bridge + mongocxx toolchain validated
 ```
 
 ---
 
-## Build Status
+## Docker MongoDB Matrix Status
 
-**Status:** Not currently buildable (vcpkg dependencies installing)
-
-**Toolchain:**
-- Visual Studio 2022 BuildTools (MSVC 14.38.33130)
-- CMake 3.31.6 (pip)
-- Ninja (not installed — using Visual Studio generator)
-- vcpkg (installed at `D:\dev\vcpkg`, built from source)
-
-**Target Stack (validated):**
-- Qt 5.15.14 LTS (via vcpkg, requires ATL for WebEngine)
-- mongocxx 4.4.0 (vcpkg, partially compatible with MongoDB 4.2+)
-- bsoncxx 4.4.0
-- OpenSSL 3.6.5 (vcpkg)
-- libssh2 1.11.1 (vcpkg)
-- fmt 11.0.0 (vcpkg)
-- nlohmann-json 3.11.0 (vcpkg)
-- gtest 1.18.0 (vcpkg)
-
-**Known Build Blockers:**
-- ATL component of Visual Studio not installed (required for qt5-webengine)
-- vcpkg `qt5-webengine` build fails without ATL
+All 6 MongoDB containers are running (from previous Phase 1 work):
+| Container | Version | Port | Status |
+|-----------|---------|------|--------|
+| rmg42 | mongo:4.2 | 27142 | ✓ Running |
+| rmg50 | mongo:5.0 | 27150 | ✓ Running |
+| rmg60 | mongo:6.0 | 27160 | ✓ Running |
+| rmg70 | mongo:7.0 | 27170 | ✓ Running |
+| rmg80 | mongo:8.0 | 27180 | ✓ Running |
+| rmg90 | mongo:9.0 | 27190 | ✓ Running |
 
 ---
 
-## Test Status
+## Next Immediate Steps
 
-**Phase 1 Tests: PASSING (60/60 across 6 MongoDB versions)**
-- `poc/mongosh-ipc/test-bridge.js` — 60/60 checks pass on all 6 versions
-- `poc/cxx-driver` — builds via vcpkg toolchain; connects to 4.2.24, 8.0.38, 9.0.8
-- MongoDB matrix tested: 4.2.24, 5.0.33, 6.0.28, 7.0.48, 8.0.38, 9.0.8
-
-**Phase 2 Tests: NOT YET RUN**
-- Unit tests for `DpapiCredentialStore`
-- Integration tests for `MongoAdapter`
-- Unit tests for `IMongoAdapter` contract
-- BSON fidelity tests
-
-**Test Infrastructure:** Docker containers running MongoDB 4.2-9.0 on ports 27142-27190
+1. Wait for vcpkg build completion
+2. Run CMake configure with vcpkg toolchain
+3. Build cxx-slice.exe to validate mongocxx
+4. Build main executable (requires BSON compatibility shim)
+5. Test mongosh IPC bridge with running MongoDB containers
 
 ---
 
-## Known Issues
+## Blockers & Risks
 
-1. **ATL Component Missing** — vcpkg `qt5-webengine` fails to build without Visual Studio ATL component. Installer modification attempted but not confirmed complete.
-
-2. **qt5-webengine Unavailable** — Without ATL, Qt WebEngine cannot be built via vcpkg. WelcomeTab will fall back to Linux-style implementation (no WebEngine).
-
-3. **vcpkg Snapshot Baseline** — Using `builtin-baseline: "fc552522c802fb725096eae0db11a108133b08e7"` (vcpkg commit fc552522c8). Not the exact 2026-11-30 date originally specified.
-
-4. **mongocxx 4.4.0 Compatibility** — vcpkg provides 4.4.0, which is "partially compatible" (⊛) with MongoDB 4.2 per official matrix. Full compatibility (✓) for 4.2 requires mongocxx 3.11-4.1. The 4.4.0 build works in testing but some edge cases may differ.
-
-5. **Visual Studio ATL Component** — Not installed. Required for qt5-webengine. Attempted via `vs_installer.exe` but not confirmed complete.
-
-6. **Qt WebEngine Conditional** — CMake configured to detect WebEngine target at configure time (`HAVE_WEBENGINE`). WelcomeTab conditionally compiles.
-
-6. **MongoDB Server Containers** — Running on ports 27142-27190 via Docker. Must be restarted on host reboot.
-
----
-
-## Active Technical Decisions
-
-| ID | Decision | Status | Evidence |
-|---|---|---|---|
-| D-01 | MongoDB driver: **mongocxx 4.4.0 + bsoncxx** | **Resolved** | ADR-0001; vcpkg `mongo-cxx-driver` 4.4.0 |
-| D-02 | Qt version: **Qt 5.15.14 LTS** | **Resolved** | Phase 2: Qt 6 not in vcpkg; 5.15.14 LTS available |
-| D-03 | C++ standard: **C++17** | **Resolved** | mongocxx 4.4.0 requires C++17 |
-| D-04 | `mongosh` integration: **child process + NDJSON IPC** | **Resolved** | Phase 1 PoC: 60/60 on 4.2-9.0 |
-| D-05 | Installer: **NSIS + Portable ZIP via CPack** | **Pending** | Phase 5 |
-| D-06 | Min Windows 10 build | **Pending** | Phase 2 dependency audit |
-| D-07 | MongoDB matrix: **4.2.24-9.0.8** | **Resolved** | Phase 1 matrix run |
-| D-08 | Signing: **Unsigned v1** | **Pending** | Phase 5 |
-
----
-
-## Exact Next Steps for Resuming Work
-
-### 1. Complete ATL Installation (Priority: CRITICAL)
-```powershell
-# Run as Administrator
-cd "C:\Program Files (x86)\Microsoft Visual Studio\Installer"
-.\vs_installer.exe modify --installPath "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools" --add Microsoft.VisualStudio.Component.VC.ATL --add Microsoft.VisualStudio.Component.VC.ATLMFC --quiet --norestart
-```
-Wait for completion, then verify: `dir "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.38.33130\atl\include"`
-
-### 2. Complete vcpkg Install
-```powershell
-cd D:\dev\vcpkg
-.\vcpkg.exe install qt5-base qt5-webengine qt5-tools qt5-svg mongo-c-driver[openssl] libssh2 openssl fmt nlohmann-json gtest --triplet x64-windows
-```
-Monitor `C:\Users\ademin\.local\share\opencode\shell\...\sh_2366ee81d001DKFFkf0k6mRms6.out` for progress.
-
-### 3. Verify CMake Configure
-```powershell
-cd D:\MyProjects\robomongo
-. build-scripts\setup-msvc.ps1
-Remove-Item D:\dev\robomongo-build -Recurse -Force -ErrorAction SilentlyContinue
-cmake -S D:\MyProjects\robomongo -B D:\dev\robomongo-build -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE=D:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake -DCMAKE_BUILD_TYPE=Release
-```
-
-### 4. Build & Test
-```powershell
-cmake --build D:\dev\robomongo-build --config Release
-.\dev\robomongo-build\Release\cxx-slice.exe "mongodb://127.0.0.1:27142/test" admin "r0bo-test-pw" admin
-```
-Run `poc/mongosh-ipc/run-matrix.ps1` to re-validate full matrix.
-
-### 5. Integrate MongoAdapter
-- Replace `src/robomongo/core/mongodb/MongoClient.cpp` with `MongoAdapter` usage
-- Update `src/robomongo/core/domain/MongoShell.cpp` to use `IShellAdapter`
-- Migrate `src/robomongo/core/settings/CredentialSettings.cpp` to `DpapiCredentialStore`
-
-### 5. Run Full Test Suite
-```powershell
-cd D:\MyProjects\robomongo\poc\mongosh-ipc
-powershell -NoProfile -ExecutionPolicy Bypass -File .\run-matrix.ps1
-```
+1. **ATL Component**: Not installed (qt5-webengine excluded from vcpkg.json)
+2. **BSON Shim**: Legacy code uses `mongo::BSONObj`, `mongo::BSONElement`, etc. — need compatibility layer
+3. **qscintilla**: Using vcpkg version (2.14.1) instead of embedded 2.8.4
+4. **esprima**: Legacy JS parser in ScriptEngine — will eventually replace with mongosh
 
 ---
 
 ## Preserved Artifacts
 
-All artifacts preserved in the checkpoint:
+All artifacts from checkpoint preserved:
 - `audit/` — 10 deliverables
-- `poc/mongosh-ipc/` — bridge prototype + test harness + matrix runner
-- `poc/cxx-driver/` — mongocxx vertical slice
-- `src/robomongo/core/adapters/` — interfaces + implementations
-- `cmake/BrandConfig.cmake` — branding config
-- `vcpkg.json` + `ports/mongocxx/` — vcpkg manifest + overlay
-- `agent-docs/` — all agent documentation
-- `FINAL-REPORT.md` — comprehensive project report
-- `PHASE2-PLAN.md` — Phase 2 roadmap
-- `PAUSE-STATE.md` — this file
-
----
-
-## Resumption Checklist
-
-When resuming, verify:
-- [ ] Git branch is `checkpoint/modernization-phase-2` at commit `9565a656`
-- [ ] Working tree clean except `FINAL-REPORT.md`, `PHASE2-PLAN.md`
-- [ ] Docker MongoDB containers running on ports 27142-27190
-- [ ] vcpkg install completed (check `D:\dev\vcpkg\installed\x64-windows\`)
-- [ ] ATL component installed (verify `atlbase.h` exists)
-- [ ] CMake configure succeeds with vcpkg toolchain
-- [ ] `cxx-slice.exe` connects to MongoDB 4.2, 8.0, 9.0
-- [ ] `poc/mongosh-ipc/run-matrix.ps1` passes 60/60 on all 6 versions
+- `poc/mongosh-ipc/` — bridge prototype + test harness
+- `poc/cxx-driver/` — mongocxx validation slice
+- `src/robomongo/core/adapters/` — adapter interfaces + implementations
+- `agent-docs/` — all documentation

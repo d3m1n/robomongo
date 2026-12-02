@@ -159,6 +159,15 @@ set(LEGACY_SOURCES
 )
 
 # ============================================================================
+# Modern adapter sources
+# ============================================================================
+set(MODERN_SOURCES
+    core/adapters/MongoAdapter.cpp
+    core/adapters/DpapiCredentialStore.cpp
+    core/adapters/ShellAdapter.cpp
+)
+
+# ============================================================================
 # All sources
 # ============================================================================
 set(SOURCES
