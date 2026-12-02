@@ -1,31 +1,22 @@
+# src/robomongo/CMakeLists.txt
+# Modernized Robo 3T build configuration
 
 # Automatically generate code for Qt moc, uic and rcc files
-# Since CMake 2.8.6
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-#set(sanitize "-fsanitize=address")
-#set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${sanitize}")
-#set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${sanitize}")
+# ============================================================================
+# Branding definitions (from cmake/BrandConfig.cmake)
+# ============================================================================
+include(${CMAKE_SOURCE_DIR}/cmake/BrandConfig.cmake)
 
-set(SOURCES
-    # Isolated Scope #1
-    core/utils/QtUtils.cpp
-    core/utils/StdUtils.cpp
-    core/utils/Logger.cpp
-    core/HexUtils.cpp
-    core/utils/BsonUtils.cpp
-    core/settings/CredentialSettings.cpp
-    core/settings/ConnectionSettings.cpp
-    core/Event.cpp
-    core/Enums.cpp
-    core/EventError.cpp
-    core/EventBusSubscriber.cpp
-    core/EventBusDispatcher.cpp
-    core/EventWrapper.cpp
-    core/EventBus.cpp
-    core/KeyboardManager.cpp
+# ============================================================================
+# Sources - organized by architectural layer
+# ============================================================================
+
+# Domain layer (pure business logic, no Qt)
+set(DOMAIN_SOURCES
     core/domain/MongoNamespace.cpp
     core/domain/MongoFunction.cpp
     core/domain/MongoUtils.cpp
@@ -34,252 +25,382 @@ set(SOURCES
     core/domain/MongoQueryInfo.cpp
     core/domain/CursorPosition.cpp
     core/domain/ScriptInfo.cpp
-    core/events/MongoEventsInfo.cpp
-    shell/db/ptimeutil.cpp
-    shell/bson/json.cpp
-
-    # Isolated Scope #2
-    core/engine/ScriptEngine.cpp
-    core/events/MongoEvents.cpp
     core/domain/MongoDocument.cpp
-    gui/AppStyle.cpp
     core/domain/MongoServer.cpp
-    core/domain/MongoShell.cpp
     core/domain/MongoDatabase.cpp
     core/domain/App.cpp
-    core/mongodb/MongoClient.cpp
-    core/mongodb/MongoWorker.cpp
-    core/mongodb/ReplicaSet.cpp
-    core/settings/SettingsManager.cpp
-    core/AppRegistry.cpp
-    utils/StringOperations.cpp
-    utils/common.cpp
-    utils/SimpleCrypt.cpp
-    utils/RoboCrypt.cpp
+    core/domain/Notifier.cpp
+    core/domain/MongoNamespace.cpp
+)
 
-    # Isolated Scope #3
+# Settings layer
+set(SETTINGS_SOURCES
+    core/settings/ConnectionSettings.cpp
+    core/settings/CredentialSettings.cpp
+    core/settings/SettingsManager.cpp
+    core/settings/SshSettings.cpp
+    core/settings/SslSettings.cpp
+    core/settings/ReplicaSetSettings.cpp
+)
+
+# Core infrastructure
+set(CORE_SOURCES
+    core/utils/QtUtils.cpp
+    core/utils/StdUtils.cpp
+    core/utils/Logger.cpp
+    core/utils/BsonUtils.cpp
+    core/utils/StringOperations.cpp
+    core/utils/common.cpp
+    core/HexUtils.cpp
+    core/Event.cpp
+    core/Enums.cpp
+    core/EventError.cpp
+    core/EventBusSubscriber.cpp
+    core/EventBusDispatcher.cpp
+    core/EventWrapper.cpp
+    core/EventBus.cpp
+    core/KeyboardManager.cpp
+    core/AppRegistry.cpp
+    core/events/MongoEventsInfo.cpp
+    core/events/MongoEvents.cpp
+)
+
+# GUI layer
+set(GUI_SOURCES
+    gui/AppStyle.cpp
     gui/GuiRegistry.cpp
-    gui/dialogs/AboutDialog.cpp
-    gui/dialogs/EulaDialog.cpp
-    gui/dialogs/ConnectionAdvancedTab.cpp
-    gui/dialogs/ConnectionAuthTab.cpp
-    gui/dialogs/ConnectionBasicTab.cpp
-    gui/dialogs/ConnectionDiagnosticDialog.cpp
-    gui/dialogs/ConnectionDialog.cpp
-    gui/dialogs/CopyCollectionDialog.cpp
-    gui/widgets/workarea/IndicatorLabel.cpp
-    gui/dialogs/CreateCollectionDialog.cpp
-    gui/dialogs/CreateDatabaseDialog.cpp
-    gui/dialogs/CreateUserDialog.cpp
+    gui/MainWindow.cpp
+    gui/widgets/LogWidget.cpp
     gui/utils/ComboBoxUtils.cpp
     gui/utils/DialogUtils.cpp
-
-    # Isolated scope #4
-    gui/dialogs/PreferencesDialog.cpp
-    gui/dialogs/ConnectionsDialog.cpp
-    gui/dialogs/ExportDialog.cpp
-    gui/dialogs/ChangeShellTimeoutDialog.cpp
-
-    # Isolated scope #5
     gui/editors/PlainJavaScriptEditor.cpp
     gui/editors/JSLexer.cpp
     gui/editors/FindFrame.cpp
-    gui/widgets/explorer/AddEditIndexDialog.cpp
-    gui/widgets/workarea/ScriptWidget.cpp
-
-    # Isolated scope #6
-    gui/widgets/explorer/ExplorerCollectionTreeItem.cpp
-    gui/widgets/explorer/ExplorerCollectionIndexesDir.cpp
-    gui/widgets/explorer/ExplorerCollectionIndexItem.cpp
-    gui/widgets/explorer/ExplorerTreeItem.cpp
-    gui/widgets/explorer/ExplorerReplicaSetFolderItem.cpp
-    gui/widgets/explorer/ExplorerReplicaSetTreeItem.cpp
-    gui/widgets/explorer/ExplorerDatabaseTreeItem.cpp
-    gui/widgets/explorer/ExplorerDatabaseCategoryTreeItem.cpp
-    gui/widgets/explorer/ExplorerUserTreeItem.cpp
-    gui/widgets/explorer/ExplorerFunctionTreeItem.cpp
-    gui/dialogs/DocumentTextEditor.cpp
-    gui/dialogs/FunctionTextEditor.cpp
-
-    # Isolated scope #7
-    gui/widgets/explorer/ExplorerServerTreeItem.cpp
-    gui/widgets/explorer/ExplorerTreeWidget.cpp
-    gui/widgets/explorer/ExplorerWidget.cpp
-    gui/widgets/workarea/BsonTableModel.cpp
-    gui/widgets/workarea/BsonTableView.cpp
-    gui/widgets/workarea/BsonTreeItem.cpp
-    gui/widgets/workarea/BsonTreeModel.cpp
-    gui/widgets/workarea/BsonTreeView.cpp
-    core/domain/Notifier.cpp
-
-    # Isolated scope #8
-    gui/widgets/workarea/CollectionStatsTreeItem.cpp
-    gui/widgets/workarea/CollectionStatsTreeWidget.cpp
-    gui/widgets/workarea/JsonPrepareThread.cpp
+    gui/widgets/workarea/IndicatorLabel.cpp
+    gui/widgets/workarea/WorkAreaTabBar.cpp
+    gui/widgets/workarea/WorkAreaTabWidget.cpp
+    gui/widgets/workarea/WelcomeTab.cpp
     gui/widgets/workarea/OutputItemContentWidget.cpp
     gui/widgets/workarea/OutputItemHeaderWidget.cpp
     gui/widgets/workarea/OutputWidget.cpp
     gui/widgets/workarea/PagingWidget.cpp
     gui/widgets/workarea/ProgressBarPopup.cpp
     gui/widgets/workarea/QueryWidget.cpp
-    gui/widgets/workarea/WorkAreaTabBar.cpp
-    gui/widgets/workarea/WorkAreaTabWidget.cpp
-    gui/widgets/workarea/WelcomeTab.cpp
-
-    # Final scope
-    gui/widgets/LogWidget.cpp
-    gui/MainWindow.cpp
-
+    gui/widgets/workarea/ScriptWidget.cpp
+    gui/widgets/workarea/BsonTableModel.cpp
+    gui/widgets/workarea/BsonTableView.cpp
+    gui/widgets/workarea/BsonTreeItem.cpp
+    gui/widgets/workarea/BsonTreeModel.cpp
+    gui/widgets/workarea/BsonTreeView.cpp
+    gui/widgets/workarea/CollectionStatsTreeItem.cpp
+    gui/widgets/workarea/CollectionStatsTreeWidget.cpp
+    gui/widgets/workarea/JsonPrepareThread.cpp
+    gui/widgets/explorer/ExplorerWidget.cpp
+    gui/widgets/explorer/ExplorerTreeWidget.cpp
+    gui/widgets/explorer/ExplorerTreeItem.cpp
+    gui/widgets/explorer/ExplorerServerTreeItem.cpp
+    gui/widgets/explorer/ExplorerDatabaseTreeItem.cpp
+    gui/widgets/explorer/ExplorerDatabaseCategoryTreeItem.cpp
+    gui/widgets/explorer/ExplorerCollectionTreeItem.cpp
+    gui/widgets/explorer/ExplorerCollectionIndexesDir.cpp
+    gui/widgets/explorer/ExplorerCollectionIndexItem.cpp
+    gui/widgets/explorer/ExplorerReplicaSetFolderItem.cpp
+    gui/widgets/explorer/ExplorerReplicaSetTreeItem.cpp
+    gui/widgets/explorer/ExplorerUserTreeItem.cpp
+    gui/widgets/explorer/ExplorerFunctionTreeItem.cpp
+    gui/widgets/explorer/AddEditIndexDialog.cpp
+    gui/dialogs/AboutDialog.cpp
+    gui/dialogs/EulaDialog.cpp
+    gui/dialogs/ConnectionDialog.cpp
+    gui/dialogs/ConnectionBasicTab.cpp
+    gui/dialogs/ConnectionAuthTab.cpp
+    gui/dialogs/ConnectionAdvancedTab.cpp
     gui/dialogs/SSHTunnelTab.cpp
     gui/dialogs/SSLTab.cpp
-    core/settings/SshSettings.cpp
-    core/settings/SslSettings.cpp
-    core/settings/ReplicaSetSettings.cpp
-    core/mongodb/SshTunnelWorker.cpp
+    gui/dialogs/ConnectionDiagnosticDialog.cpp
+    gui/dialogs/PreferencesDialog.cpp
+    gui/dialogs/ConnectionsDialog.cpp
+    gui/dialogs/ExportDialog.cpp
+    gui/dialogs/CreateDatabaseDialog.cpp
+    gui/dialogs/CreateCollectionDialog.cpp
+    gui/dialogs/CreateUserDialog.cpp
+    gui/dialogs/CopyCollectionDialog.cpp
+    gui/dialogs/ChangeShellTimeoutDialog.cpp
+    gui/dialogs/DocumentTextEditor.cpp
+    gui/dialogs/FunctionTextEditor.cpp
+)
 
+# Resources
+set(RESOURCES
     resources/robo.qrc
     gui/resources/gui.qrc
 )
 
-# Robomongo target
-add_executable(robomongo MACOSX_BUNDLE WIN32 app/main.cpp ${SOURCES})
+# ============================================================================
+# Legacy sources (to be replaced in Phase 3/4)
+# ============================================================================
+set(LEGACY_SOURCES
+    # These will be removed when adapters are fully integrated
+    core/engine/ScriptEngine.cpp
+    core/mongodb/MongoClient.cpp
+    core/mongodb/MongoWorker.cpp
+    core/mongodb/ReplicaSet.cpp
+    core/mongodb/SshTunnelWorker.cpp
+    core/domain/MongoShell.cpp
+    shell/bson/json.cpp
+    shell/db/ptimeutil.cpp
+    shell/shell/dbshell.cpp
+    utils/SimpleCrypt.cpp
+    utils/RoboCrypt.cpp
+    gui/dialogs/SSHTunnelTab.cpp
+    gui/dialogs/SSLTab.cpp
+    gui/widgets/workarea/ScriptWidget.cpp
+    gui/widgets/workarea/QueryWidget.cpp
+)
 
-# Disable WebEngineWidgets for Linux
-SET(WebEngineWidgets "Qt5::WebEngineWidgets") 
+# ============================================================================
+# All sources
+# ============================================================================
+set(SOURCES
+    ${DOMAIN_SOURCES}
+    ${SETTINGS_SOURCES}
+    ${CORE_SOURCES}
+    ${GUI_SOURCES}
+    ${LEGACY_SOURCES}
+    ${RESOURCES}
+)
+
+# ============================================================================
+# Robomongo target
+# ============================================================================
+add_executable(${PRODUCT_EXECUTABLE_NAME} MACOSX_BUNDLE WIN32 app/main.cpp ${SOURCES})
+
+# Qt6 modules (replaces Qt5)
+set(WebEngineWidgets Qt6::WebEngineWidgets)
 if(SYSTEM_LINUX)
-   SET(WebEngineWidgets)  
+    set(WebEngineWidgets)  # Disable WebEngine on Linux for now
 endif()
- 
-target_link_libraries(robomongo
+
+target_link_libraries(${PRODUCT_EXECUTABLE_NAME}
     PRIVATE
-        Qt5::Widgets
-        Qt5::Network
-        Qt5::Xml
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Xml
+        Qt6::Svg
         ${WebEngineWidgets}
-        qjson
-        qscintilla
-        mongodb
-        ssh
-        Threads::Threads)   # Target from FindThreads CMake module
+        robomongo_adapters          # Modern adapters library
+        robomongo_ssh               # SSH tunnel (legacy, to be replaced)
+        mongocxx::mongocxx_shared   # Modern MongoDB driver
+        bsoncxx::bsoncxx_shared     # BSON library
+        OpenSSL::SSL
+        OpenSSL::Crypto
+        libssh2                     # SSH (to be replaced by adapter)
+        fmt::fmt
+        nlohmann_json::nlohmann_json
+        Threads::Threads
+)
+
+# Platform-specific settings
+if(SYSTEM_WINDOWS)
+    # Windows resource file
+    set(windows_icon "${CMAKE_SOURCE_DIR}/install/windows/robomongo.ico")
+    configure_file(
+        "${CMAKE_SOURCE_DIR}/install/windows/winres.rc.in"
+        "${CMAKE_BINARY_DIR}/winres.rc")
+    target_sources(${PRODUCT_EXECUTABLE_NAME} PRIVATE "${CMAKE_BINARY_DIR}/winres.rc")
+
+    set_target_properties(${PRODUCT_EXECUTABLE_NAME} PROPERTIES
+        OUTPUT_NAME "${PRODUCT_EXECUTABLE_NAME}"
+        COMPILE_FLAGS "/wd4477 /wd4291 /wd4251 /wd4275"
+        LINK_FLAGS_DEBUG "/SUBSYSTEM:CONSOLE"
+    )
+
+    target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE Qt6::WinMain)
+
+elseif(APPLE)
+    string(TIMESTAMP CURRENT_YEAR "%Y")
+    set_target_properties(${PRODUCT_EXECUTABLE_NAME} PROPERTIES
+        INSTALL_RPATH "@executable_path/../Frameworks"
+        OUTPUT_NAME "${PRODUCT_DISPLAY_NAME}"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/install/macosx/Info.plist.in"
+        MACOSX_BUNDLE_BUNDLE_NAME "${PRODUCT_DISPLAY_NAME}"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${PRODUCT_APP_ID}"
+        MACOSX_BUNDLE_INFO_STRING "${PRODUCT_DISPLAY_NAME} ${PROJECT_VERSION}. Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_SHORT_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_LONG_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_COPYRIGHT "Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_ICON_FILE "robomongo")
+
+elseif(SYSTEM_LINUX)
+    set_target_properties(${PRODUCT_EXECUTABLE_NAME} PROPERTIES
+        INSTALL_RPATH "\$ORIGIN/../lib"
+        OUTPUT_NAME "${PRODUCT_EXECUTABLE_NAME}")
+endif()
+
+# ============================================================================
+# Compile definitions (injected branding)
+# ============================================================================
+target_compile_definitions(${PRODUCT_EXECUTABLE_NAME} PRIVATE
+    BUILDING_ROBO
+    PROJECT_NAME="${PROJECT_NAME}"
+    PROJECT_NAME_TITLE="${PRODUCT_DISPLAY_NAME}"
+    PROJECT_COPYRIGHT="Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+    PROJECT_DOMAIN="robomongo.org"
+    PROJECT_COMPANYNAME="Robo 3T Contributors"
+    PROJECT_COMPANYNAME_DOMAIN="robomongo.org"
+    PROJECT_GITHUB_FORK="https://github.com/d3m1n/robomongo"
+    PROJECT_GITHUB_ISSUES="https://github.com/d3m1n/robomongo/issues"
+    PROJECT_VERSION="${PROJECT_VERSION}"
+    PROJECT_VERSION_SHORT="${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
+    BUILD_NUMBER="${BUILD_NUMBER}"
+    PROJECT_NAME_LOWERCASE="robo3t"
+    PROJECT_QT_VERSION="${Qt6Core_VERSION}"
+    MONGODB_VERSION="4.2+"  # Minimum supported
+    OPENSSL_VERSION="${OPENSSL_VERSION}"
+    LIBSSH2_VERSION="${LIBSSH2_VERSION}"
+    PROJECT_NAME_LOWERCASE="robo3t"
+    PRODUCT_DISPLAY_NAME="${PRODUCT_DISPLAY_NAME}"
+    PRODUCT_EXECUTABLE_NAME="${PRODUCT_EXECUTABLE_NAME}"
+    PRODUCT_APP_ID="${PRODUCT_APP_ID}"
+    PRODUCT_INSTALLER_NAME="${PRODUCT_INSTALLER_NAME}"
+    PRODUCT_PUBLISHER="${PRODUCT_PUBLISHER}"
+    PRODUCT_URL="${PRODUCT_URL}"
+    PRODUCT_UPDATE_URL="${PRODUCT_UPDATE_URL}"
+    PRODUCT_ICON_RESOURCE="${PRODUCT_ICON_RESOURCE}"
+)
+
+# Windows-specific
+if(SYSTEM_WINDOWS)
+    set_target_properties(${PRODUCT_EXECUTABLE_NAME} PROPERTIES
+        OUTPUT_NAME "${PRODUCT_EXECUTABLE_NAME}"
+        COMPILE_FLAGS "/wd4477 /wd4291 /wd4251 /wd4275 /wd4800"
+        LINK_FLAGS_DEBUG "/SUBSYSTEM:CONSOLE"
+    )
+    target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE Qt6::WinMain)
+    target_sources(${PRODUCT_EXECUTABLE_NAME} PRIVATE "${CMAKE_BINARY_DIR}/winres.rc")
+endif()
 
 if(APPLE)
-  find_library(SECURITY NAMES Security)
-  find_library(CORE_FOUNDATION NAMES CoreFoundation)
-  set(SSL_LIBRARIES ${SECURITY} ${CORE_FOUNDATION})
-  
-  target_link_libraries(robomongo
-    PRIVATE
-        ${SSL_LIBRARIES}
-        -lresolv)
-endif(APPLE)
+    string(TIMESTAMP CURRENT_YEAR "%Y")
+    set_target_properties(${PRODUCT_EXECUTABLE_NAME} PROPERTIES
+        INSTALL_RPATH "@executable_path/../Frameworks"
+        OUTPUT_NAME "${PRODUCT_DISPLAY_NAME}"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/install/macosx/Info.plist.in"
+        MACOSX_BUNDLE_INFO_STRING "${PRODUCT_DISPLAY_NAME} ${PROJECT_VERSION}. Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_SHORT_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_LONG_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_COPYRIGHT "Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_ICON_FILE "robomongo")
+endif()
 
-target_include_directories(robomongo
-    PRIVATE
-        ${CMAKE_HOME_DIRECTORY}/src)
+if(SYSTEM_LINUX)
+    set_target_properties(${PRODUCT_EXECUTABLE_NAME} PROPERTIES
+        INSTALL_RPATH "\$ORIGIN/../lib"
+        OUTPUT_NAME "${PRODUCT_EXECUTABLE_NAME}")
+endif()
 
-# Get build number
+# ============================================================================
+# Include directories
+# ============================================================================
+target_include_directories(${PRODUCT_EXECUTABLE_NAME} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/core
+    ${CMAKE_CURRENT_SOURCE_DIR}/gui
+    ${CMAKE_SOURCE_DIR}/src/robomongo/core/adapters
+)
+
+# ============================================================================
+# Link libraries
+# ============================================================================
+target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE
+    Qt6::Widgets
+    Qt6::Network
+    Qt6::Xml
+    Qt6::Svg
+    ${WebEngineWidgets}
+    robomongo_adapters
+    robomongo_ssh
+    mongocxx::mongocxx_shared
+    bsoncxx::bsoncxx_shared
+    OpenSSL::SSL
+    OpenSSL::Crypto
+    libssh2
+    fmt::fmt
+    nlohmann_json::nlohmann_json
+    Threads::Threads
+)
+
+# Windows-specific
+if(SYSTEM_WINDOWS)
+    target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE Qt6::WinMain)
+    target_sources(${PRODUCT_EXECUTABLE_NAME} PRIVATE "${CMAKE_BINARY_DIR}/winres.rc")
+    set_target_properties(${PRODUCT_EXECUTABLE_NAME} PROPERTIES
+        OUTPUT_NAME "${PRODUCT_EXECUTABLE_NAME}"
+        COMPILE_FLAGS "/wd4477 /wd4291 /wd4251 /wd4275 /wd4800 /wd4702 /wd4820"
+        LINK_FLAGS_DEBUG "/SUBSYSTEM:CONSOLE"
+    )
+endif()
+
+# macOS bundle
+if(APPLE)
+    string(TIMESTAMP CURRENT_YEAR "%Y")
+    set_target_properties(${PRODUCT_EXECUTABLE_NAME} PROPERTIES
+        INSTALL_RPATH "@executable_path/../Frameworks"
+        OUTPUT_NAME "${PRODUCT_DISPLAY_NAME}"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/install/macosx/Info.plist.in"
+        MACOSX_BUNDLE_BUNDLE_NAME "${PRODUCT_DISPLAY_NAME}"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${PRODUCT_APP_ID}"
+        MACOSX_BUNDLE_INFO_STRING "${PRODUCT_DISPLAY_NAME} ${PROJECT_VERSION}. Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_SHORT_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_LONG_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_COPYRIGHT "Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_ICON_FILE "robomongo")
+endif()
+
+if(SYSTEM_LINUX)
+    set_target_properties(${PRODUCT_EXECUTABLE_NAME} PROPERTIES
+        INSTALL_RPATH "\$ORIGIN/../lib"
+        OUTPUT_NAME "${PRODUCT_EXECUTABLE_NAME}")
+endif()
+
+# ============================================================================
+# Install
+# ============================================================================
+include(RobomongoInstall)
+
+# ============================================================================
+# Legacy test targets (to be modernized)
+# ============================================================================
+add_executable(tests WIN32 EXCLUDE_FROM_ALL app/main_test.cpp gui/editors/JSLexer.cpp)
+target_link_libraries(tests PRIVATE Qt6::Widgets robomongo_adapters nlohmann_json::nlohmann_json fmt::fmt GTest::GTest GTest::Main)
+target_include_directories(tests PRIVATE ${CMAKE_HOME_DIRECTORY}/src)
+
+# Legacy shell target (for compilation test only)
+add_executable(shell EXCLUDE_FROM_ALL shell/shell/dbshell.cpp)
+target_link_libraries(shell PRIVATE robomongo_adapters)
+target_include_directories(shell PRIVATE ${CMAKE_SOURCE_DIR}/src)
+
+# ============================================================================
+# Build number (git hash)
+# ============================================================================
 find_package(Git)
 if(GIT_FOUND)
     execute_process(
         COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        OUTPUT_VARIABLE BUILD_NUMBER   
+        OUTPUT_VARIABLE BUILD_NUMBER
         OUTPUT_STRIP_TRAILING_WHITESPACE
-    )    
-else(GIT_FOUND)
-    MESSAGE( FATAL_ERROR "Unable to find Git" )
+    )
+else()
+    message(FATAL_ERROR "Unable to find Git")
     set(BUILD_NUMBER 0)
-endif(GIT_FOUND)
+endif()
 
 if(BUILD_NUMBER STREQUAL "")
-   MESSAGE( FATAL_ERROR "Failed to get BUILD_NUMBER" )
+    message(FATAL_ERROR "Failed to get BUILD_NUMBER")
 endif()
 
 set(BUILD_NUMBER ${BUILD_NUMBER} CACHE INTERNAL "")
-
-target_compile_definitions(robomongo
-    PRIVATE
-        BUILDING_ROBO
-        PROJECT_NAME="${PROJECT_NAME}"
-        PROJECT_NAME_TITLE="${PROJECT_NAME_TITLE}"
-        PROJECT_COPYRIGHT="${PROJECT_COPYRIGHT}"
-        PROJECT_DOMAIN="${PROJECT_DOMAIN}"
-        PROJECT_COMPANYNAME="${PROJECT_COMPANYNAME}"
-        PROJECT_COMPANYNAME_DOMAIN="${PROJECT_COMPANYNAME_DOMAIN}"
-        PROJECT_GITHUB_FORK="${PROJECT_GITHUB_FORK}"
-        PROJECT_GITHUB_ISSUES="${PROJECT_GITHUB_ISSUES}"
-        PROJECT_VERSION="${PROJECT_VERSION}"
-        PROJECT_VERSION_SHORT="${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
-        BUILD_NUMBER="${BUILD_NUMBER}"
-        PROJECT_NAME_LOWERCASE="${PROJECT_NAME_LOWERCASE}"
-        PROJECT_QT_VERSION="${Qt5Core_VERSION}"        
-        MongoDB_VERSION="${MongoDB_VERSION}"
-        OPENSSL_VERSION="${OPENSSL_VERSION}"
-        LIBSSH2_VERSION="${LIBSSH2_VERSION}"
-        QJSON_VERSION="${QJSON_VERSION}"
-        GOOGLE_TEST_VERSION="${GOOGLE_TEST_VERSION}"
-        ESPRIMA_VERSION="${ESPRIMA_VERSION}"
-)
-
-if(SYSTEM_WINDOWS)
-    # Create Windows Resource file
-    set(windows_icon "${CMAKE_SOURCE_DIR}/install/windows/robomongo.ico")
-    configure_file(
-        "${CMAKE_SOURCE_DIR}/install/windows/winres.rc.in"
-        "${CMAKE_BINARY_DIR}/winres.rc")
-    unset(windows_icon)
-
-    # Add additional source file to "robomongo" target
-    target_sources(robomongo PRIVATE "${CMAKE_BINARY_DIR}/winres.rc")
-
-    # Rename output name for Windows
-    set_target_properties(robomongo PROPERTIES OUTPUT_NAME "robo3t")
-
-    # Suppress "warning C4477: 'sprintf'..." from robomongo\shell\db\ptimeutil.cpp
-    # Suppress "warning C4291: ...no matching operator delete found" from third_party\mozjs-60
-    set_target_properties(robomongo PROPERTIES COMPILE_FLAGS "/wd4477 /wd4291")
-
-    # Start debug program with console
-    set_target_properties(robomongo PROPERTIES LINK_FLAGS_DEBUG "/SUBSYSTEM:CONSOLE")
-
-    # Seems that we do not need to do this with recent versions of Qt
-    target_link_libraries(robomongo PRIVATE Qt5::WinMain)
-
-elseif(SYSTEM_MACOSX)
-    string(TIMESTAMP CURRENT_YEAR "%Y")
-    set_target_properties(robomongo PROPERTIES
-        INSTALL_RPATH "@executable_path/../Frameworks"
-        OUTPUT_NAME "Robo 3T"
-        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/install/macosx/Info.plist.in"
-        MACOSX_BUNDLE_BUNDLE_NAME "Robo 3T"
-        MACOSX_BUNDLE_GUI_IDENTIFIER "com.3tsoftwarelabs.robo3t"
-        MACOSX_BUNDLE_INFO_STRING "Robo 3T ${PROJECT_VERSION}. Copyright 3T Software Labs Ltd, 2014 - ${CURRENT_YEAR}"
-        MACOSX_BUNDLE_SHORT_VERSION "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_LONG_VERSION "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_COPYRIGHT "Copyright 3T Software Labs Ltd, 2014 - ${CURRENT_YEAR}"
-        MACOSX_BUNDLE_ICON_FILE "robomongo")
-
-elseif(SYSTEM_LINUX)
-    set_target_properties(robomongo PROPERTIES
-        INSTALL_RPATH "$ORIGIN/../lib"
-        OUTPUT_NAME "robo3t")
-endif()
-
-# Install
-include(RobomongoInstall)
-
-#
-# Tests targets (code below should be moved to separate file)
-add_executable(tests WIN32 EXCLUDE_FROM_ALL app/main_test.cpp gui/editors/JSLexer.cpp)
-target_link_libraries(tests Qt5::Widgets qjson qscintilla mongodb Threads::Threads)
-target_include_directories(tests
-    PRIVATE
-        ${CMAKE_HOME_DIRECTORY}/src)
-
-# Target that creates original MongoDB shell
-# Used to test compilation and linking
-add_executable(shell EXCLUDE_FROM_ALL shell/shell/dbshell.cpp)
-target_link_libraries(shell
-    mongodb
-    Threads::Threads)       # Target from FindThreads CMake module

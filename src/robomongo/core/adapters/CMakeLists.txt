@@ -1,0 +1,48 @@
+# Adapters library
+cmake_minimum_required(VERSION 3.17)
+
+set(ADAPTER_SOURCES
+    IMongoAdapter.h
+    IShellAdapter.h
+    ICredentialStore.h
+    DpapiCredentialStore.h
+    DpapiCredentialStore.cpp
+)
+
+# Find nlohmann_json for DpapiCredentialStore JSON serialization
+find_package(nlohmann_json REQUIRED)
+
+# Create adapters library
+add_library(robomongo_adapters STATIC ${ADAPTER_SOURCES})
+
+target_include_directories(robomongo_adapters
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(robomongo_adapters PUBLIC
+    nlohmann_json::nlohmann_json
+)
+
+# Windows-specific: link against Crypt32 for DPAPI
+if(WIN32)
+    target_link_libraries(robomongo_adapters PRIVATE Crypt32.lib)
+endif()
+
+# Install headers
+install(FILES
+    IMongoAdapter.h
+    IShellAdapter.h
+    ICredentialStore.h
+    DpapiCredentialStore.h
+    DESTINATION include/robomongo/adapters
+)
+
+# Install library
+install(TARGETS robomongo_adapters
+    ARCHIVE DESTINATION lib
+    LIBRARY DESTINATION bin
+    RUNTIME DESTINATION bin
+)

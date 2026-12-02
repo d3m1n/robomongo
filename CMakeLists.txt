@@ -1,71 +1,119 @@
-cmake_minimum_required(VERSION 3.8.0)
-project(Robomongo)
+cmake_minimum_required(VERSION 3.20)
+project(RobomongoModern VERSION 2.0.0 LANGUAGES CXX)
 
-# Where to look first for CMake modules, before "${CMAKE_ROOT}/Modules" is checked
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
+# ============================================================================
+# Branding configuration (for future rename)
+# ============================================================================
+include(cmake/BrandConfig.cmake)
 
-# Project version
-set(PROJECT_VERSION_MAJOR "1")
-set(PROJECT_VERSION_MINOR "4")
-set(PROJECT_VERSION_PATCH "4")
-set(PROJECT_VERSION_BUILD "")
-set(PROJECT_VERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}${PROJECT_VERSION_BUILD}")
-
-# Enable C++17 features 
+# ============================================================================
+# CMake policies and standards
+# ============================================================================
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Modules
-include(RobomongoPrintUtils)
-include(RobomongoCMakeDefaults)
-include(RobomongoDefaults)
-include(RobomongoCommon)
-include(RobomongoTrashSymbols)
-include(RobomongoTargetArch)
-include(RobomongoInstallQt)
-include(RobomongoPackage)
-
-# Search for dependencies
-find_package(Threading REQUIRED)    # Wrapper arround CMake "Threads" module
-find_package(Qt5Core REQUIRED)
-find_package(Qt5Gui REQUIRED)
-find_package(Qt5Widgets REQUIRED)
-find_package(Qt5PrintSupport REQUIRED)
-find_package(Qt5Network REQUIRED)
-find_package(Qt5Xml REQUIRED)
-if(NOT SYSTEM_LINUX)
-    find_package(Qt5WebEngineWidgets REQUIRED)
+# MSVC warning level
+if(MSVC)
+    add_compile_options(/W4 /WX /permissive- /guard:cf /DYNAMICBASE /NXCOMPAT)
+    # Suppress specific warnings from third-party headers
+    add_compile_options(/wd4251 /wd4275 /wd4668 /wd5026 /wd5027 /wd5039 /wd5045)
 endif()
-find_package(MongoDB REQUIRED)
+
+# ============================================================================
+# Platform detection (from RobomongoDefaults)
+# ============================================================================
+if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+    set(SYSTEM_MACOSX TRUE)
+elseif(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    set(SYSTEM_WINDOWS TRUE)
+elseif(CMAKE_SYSTEM_NAME MATCHES "Linux")
+    set(SYSTEM_LINUX TRUE)
+elseif(CMAKE_SYSTEM_NAME MATCHES "FreeBSD")
+    set(SYSTEM_FREEBSD TRUE)
+    set(SYSTEM_BSD TRUE)
+elseif(CMAKE_SYSTEM_NAME MATCHES "OpenBSD")
+    set(SYSTEM_OPENBSD TRUE)
+    set(SYSTEM_BSD TRUE)
+elseif(CMAKE_SYSTEM_NAME MATCHES "NetBSD")
+    set(SYSTEM_NETBSD TRUE)
+    set(SYSTEM_BSD TRUE)
+endif()
+
+# Build type
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# ============================================================================
+# vcpkg-based dependencies (modern stack)
+# ============================================================================
+# The vcpkg toolchain file provides find_package for:
+#   - qt6-base, qt6-webengine, qt6-tools, qt6-svg
+#   - mongo::bsoncxx_shared, mongo::mongocxx_shared
+#   - openssl, libssh2, nlohmann_json, fmt, gtest
+
+# Qt6 (replaces Qt5)
+find_package(Qt6Core REQUIRED)
+find_package(Qt6Gui REQUIRED)
+find_package(Qt6Widgets REQUIRED)
+find_package(Qt6PrintSupport REQUIRED)
+find_package(Qt6Network REQUIRED)
+find_package(Qt6Xml REQUIRED)
+find_package(Qt6WebEngineWidgets REQUIRED)
+find_package(Qt6Svg REQUIRED)
+
+# MongoDB modern driver (mongocxx 4.4.0 via vcpkg)
+find_package(bsoncxx CONFIG REQUIRED)
+find_package(mongocxx CONFIG REQUIRED)
+
+# OpenSSL 3.x
 find_package(OpenSSL REQUIRED)
 
-if (SYSTEM_MACOSX)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET 10.14)
-    find_package(Qt5MacExtras REQUIRED)
-endif()
+# libssh2
+find_package(libssh2 REQUIRED)
 
-# Projects
-set(LIBSSH2_VERSION 1.9.0)
+# JSON, formatting, testing
+find_package(nlohmann_json REQUIRED)
+find_package(fmt REQUIRED)
+find_package(GTest REQUIRED)
+
+# ============================================================================
+# Legacy third-party (to be removed in Phase 3)
+# ============================================================================
+# These will be replaced by vcpkg packages / modern alternatives
+set(LIBSSH2_VERSION 1.11.1)
 if(SYSTEM_LINUX)
-    set(LIBSSH2_VERSION 1.7.0)
+    set(LIBSSH2_VERSION 1.11.1)
 endif()
 set(LIBSSH2_DIR src/third-party/libssh2-${LIBSSH2_VERSION})
-set(QJSON_VERSION 0.8.1)
-set(QJSON_DIR src/third-party/qjson-${QJSON_VERSION})
-set(QSCINTILLA_VERSION 2.8.4)
+set(QSCINTILLA_VERSION 2.14.1)  # Qt6-compatible
 set(QSCINTILLA_DIR src/third-party/qscintilla-${QSCINTILLA_VERSION})
-set(ESPRIMA_VERSION 2.7.3)
-set(ESPRIMA_DIR src/third-party/esprima-${ESPRIMA_VERSION})
-# todo: Use equivalent vars from googletest cmake files. Currently they are somehow not working.
-set(GOOGLE_TEST_VERSION 1.8.1)
+set(GOOGLE_TEST_VERSION 1.14.0)
 set(GOOGLE_TEST_DIR src/third-party/googletest-${GOOGLE_TEST_VERSION})
+
 add_subdirectory(${LIBSSH2_DIR})
 add_subdirectory(src/robomongo/ssh)
-add_subdirectory(${QJSON_DIR})
 add_subdirectory(${QSCINTILLA_DIR})
 add_subdirectory(${GOOGLE_TEST_DIR})
+
+# ============================================================================
+# Core libraries
+# ============================================================================
+add_subdirectory(src/robomongo/core/adapters)
+
+# ============================================================================
+# Main application
+# ============================================================================
 add_subdirectory(src/robomongo)
+
+# ============================================================================
+# Tests
+# ============================================================================
+enable_testing()
 add_subdirectory(src/robomongo-unit-tests)
 
-# Show configuration summary
+# ============================================================================
+# Configuration summary
+# ============================================================================
 include(RobomongoConfigurationSummary)

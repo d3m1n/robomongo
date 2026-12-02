@@ -11,7 +11,8 @@
     { "name": "libssh2", "version>=": "1.11.1" },
     { "name": "openssl", "version>=": "3.6.5" },
     { "name": "gtest", "version>=": "1.18.0" },
-    { "name": "fmt", "version>=": "11.0.0" }
+    { "name": "fmt", "version>=": "11.0.0" },
+    { "name": "nlohmann-json", "version>=": "3.11.0" }
   ],
   "overrides": [
     { "name": "qt6-base", "version": "6.8.3" },
