@@ -1,0 +1,74 @@
+[
+    {
+        "label":  "mongo42",
+        "image":  "mongo:4.2",
+        "exitCode":  0,
+        "passed":  60,
+        "failed":  0,
+        "serverVersion":  "4.2.24\r",
+        "wireVersion":  "maxWire=8 minWire=0\r",
+        "failures":  [
+
+                     ]
+    },
+    {
+        "label":  "mongo50",
+        "image":  "mongo:5.0",
+        "exitCode":  0,
+        "passed":  60,
+        "failed":  0,
+        "serverVersion":  "5.0.33\r",
+        "wireVersion":  "maxWire=13 minWire=0\r",
+        "failures":  [
+
+                     ]
+    },
+    {
+        "label":  "mongo60",
+        "image":  "mongo:6.0",
+        "exitCode":  0,
+        "passed":  60,
+        "failed":  0,
+        "serverVersion":  "6.0.28\r",
+        "wireVersion":  "maxWire=17 minWire=0\r",
+        "failures":  [
+
+                     ]
+    },
+    {
+        "label":  "mongo70",
+        "image":  "mongo:7.0",
+        "exitCode":  0,
+        "passed":  60,
+        "failed":  0,
+        "serverVersion":  "7.0.48\r",
+        "wireVersion":  "maxWire=21 minWire=0\r",
+        "failures":  [
+
+                     ]
+    },
+    {
+        "label":  "mongo80",
+        "image":  "mongo:8.0",
+        "exitCode":  0,
+        "passed":  60,
+        "failed":  0,
+        "serverVersion":  "8.0.38\r",
+        "wireVersion":  "maxWire=25 minWire=0\r",
+        "failures":  [
+
+                     ]
+    },
+    {
+        "label":  "mongo90",
+        "image":  "mongo:9.0",
+        "exitCode":  0,
+        "passed":  60,
+        "failed":  0,
+        "serverVersion":  "9.0.8\r",
+        "wireVersion":  "maxWire=29 minWire=0\r",
+        "failures":  [
+
+                     ]
+    }
+]

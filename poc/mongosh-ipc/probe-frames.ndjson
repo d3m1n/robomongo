@@ -1,0 +1,5 @@
+{"protocolVersion":1,"id":1,"op":"auth","payload":{"user":"admin","password":"r0bo-test-pw","authDb":"admin"}}
+{"protocolVersion":1,"id":2,"op":"eval","payload":{"mode":"script","code":"db.probe_dbg.deleteMany({}); const doc = EJSON.parse('{\"_id\":\"dbg1\",\"i64\":{\"$numberLong\":\"9223372036854775807\"},\"nested\":{\"three\":{\"$numberLong\":\"3\"}}}', { relaxed: false }); print('BRIDGE-PARSED i64 ctor=' + doc.i64.constructor.name); db.probe_dbg.insertOne(doc); const back = db.probe_dbg.findOne({}); print('BRIDGE-READBACK canon=' + EJSON.stringify(back, { relaxed: false })); result = 1;"}}
+{"protocolVersion":1,"id":3,"op":"insertOne","payload":{"collection":"probe_dbg2","document":"{\"_id\":\"a\",\"i64\":{\"$numberLong\":\"9223372036854775807\"}}"}}
+{"protocolVersion":1,"id":4,"op":"find","payload":{"collection":"probe_dbg2","limit":5}}
+{"protocolVersion":1,"id":5,"op":"quit"}
