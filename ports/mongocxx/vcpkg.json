@@ -1,0 +1,14 @@
+{
+  "name": "mongocxx",
+  "version": "4.1.4",
+  "description": "Official MongoDB C++ driver (mongocxx) v4.1.4 - fully compatible with MongoDB 4.2+",
+  "homepage": "https://github.com/mongodb/mongo-cxx-driver",
+  "license": "Apache-2.0",
+  "dependencies": [
+    "bsoncxx",
+    "mongo-c-driver",
+    "openssl"
+  ],
+  "version-scheme": "semver",
+  "maintainers": ["Robo 3T Modernization Team"]
+}
