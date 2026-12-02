@@ -23,39 +23,30 @@
 namespace mongo {
 
 // BSON type constants (matching legacy MongoDB driver)
+// BsonUtils templates use: Bool, String, Array, NumberInt, NumberDouble, NumberLong
 enum BSONType {
+    MinKey = -1,
     EOO = 0,
-    Object = 1,
-    Array = 2,
-    Code = 3,
-    Schema = 3,  // deprecated alternative for Code in some contexts
+    NumberDouble = 1,
+    String = 2,
+    Object = 3,
+    Array = 4,
+    BinData = 5,
+    Undefined = 6,
+    oid = 7,
+    Bool = 8,
+    Date = 9,
+    Null = 10,
+    Regex = 11,
+    DBRef = 12,
+    Code = 13,
+    Symbol = 14,
+    CodeWScope = 15,
     NumberInt = 16,
-    UInt = 18,
+    Timestamp = 17,
     NumberLong = 18,
     NumberDecimal = 19,
-    NumberDouble = 1,
-    Null = 10,
-    Undefined = 13,
-    MinKey = -1,
-    MaxKey = 127,
-    Date = 9,
-    Timestamp = 17,
-    Regex = 11,
-    BinData = 5,
-    UUID = 5,  // binary data variant used for UUIDs
-    CodeWScope = 8,
-    DBRef = 13,  // deprecated but still used
-    bdtUUID = 5,  // BSON UUID type
-    JSType = 2,
-    String = 2,
-    ObjectId = 7,
-    Boolean = 8,
-    RegularExpression = 11,
-    Deprecated = 12,
-    Symbol = 14,
-    CodeWithScope = 15,
-    NumberHigh = 18,
-    NumberLow = 18
+    MaxKey = 127
 };
 
 // StringData helper class
