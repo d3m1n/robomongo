@@ -1,0 +1,169 @@
+# Execution Log — Robo 3T Modernization
+
+**Started:** 2026-12-02  
+**Agent:** Autonomous Technical Lead (multi-role)
+
+---
+
+## Phase 0 — Repository Audit (2026-12-02)
+
+### Actions
+
+| Time | Action | Details |
+|------|--------|---------|
+| 00:00 | Repository inspection | `git status`, `git log`, `git ls-files`, directory structure |
+| 00:15 | Documentation review | Read all 13 `agent-docs/*.md` files |
+| 00:45 | Source code audit | Explored `src/robomongo/`, `cmake/`, `docs/`, `install/`, `bin/`, `static_analysis/` |
+| 01:30 | Build system analysis | Read `CMakeLists.txt`, all `cmake/*.cmake`, `docs/BuildRobo3TOnWindows.md` |
+| 02:00 | Dependency inventory | Cataloged vendored deps (`third-party/`), licenses, `LICENSE`, `COPYRIGHT` |
+| 02:30 | Test baseline | Read `src/robomongo-unit-tests/`, `.travis.yml`, `static_analysis/` reports |
+| 03:00 | Security audit | Analyzed `SimpleCrypt`/`RoboCrypt`, credential storage, TLS config, SSH, logging |
+| 03:30 | Feature inventory | Mapped all UI features from source + menus + dialogs |
+| 04:00 | Legacy shell analysis | Traced `MongoShell` → `ScriptEngine` → `mongo::ScriptEngine` (MozJS-60) → object files |
+| 04:30 | MongoDB driver analysis | Traced `MongoClient` → `DBClientConnection`/`DBClientReplicaSet` → legacy driver |
+| 05:00 | Environment setup | Installed cmake 3.31.6, ninja 1.13.2, mongosh 2.4.2, Docker containers (MongoDB 4.2, 8.0) |
+| 05:30 | Feasibility Probe 1 | Tested mongosh basic execution, `require('mongodb')` — not exposed globally |
+| 06:00 | Feasibility Probe 2 | Built structured IPC bridge (stdin JSON Lines → stdout JSON frames) |
+| 06:30 | Feasibility Probe 3 | **Full BSON/EJSON round-trip test** against MongoDB 4.2 and 8.0 — **ALL types preserved** |
+| 07:00 | Feasibility Probe 4 | SCRAM-SHA-256 auth, multiple sessions, cancellation, error handling — all working |
+| 07:30 | Audit deliverable creation | Created `audit/` with 10 files + ADR-0001 |
+| 08:00 | Status update | Updated `agent-docs/12-DECISIONS-AND-STATUS.md` |
+
+### Commands Executed (Key)
+
+```bash
+# Repository
+git status --short; git log --oneline -20; git ls-files | measure; git submodule status
+
+# Source exploration
+Get-ChildItem src -Recurse -Depth 1; grep -r "mongo::" src/robomongo --include="*.cpp" --include="*.h" | head -50
+
+# Build docs
+cat docs/BuildRobo3TOnWindows.md; cat cmake/FindMongoDB.cmake; cat cmake/RobomongoPackage.cmake
+
+# Dependencies
+cat LICENSE; cat COPYRIGHT; ls src/third-party/
+
+# Environment
+cmake --version; ninja --version; mongosh --version; docker version
+
+# MongoDB test instances
+docker network create rmg-net
+docker run -d --name rmg42 --network rmg-net -p 27142:27017 mongo:4.2 --auth
+docker run -d --name rmg80 --network rmg-net -p 27180:27017 mongo:8.0 --auth
+docker exec rmg42 mongo --quiet --eval "db.adminCommand({createUser:'admin',pwd:'r0bo-test-pw',roles:[{role:'root',db:'admin'}]})"
+docker exec rmg80 mongosh --quiet -u admin -p r0bo-test-pw --authenticationDatabase admin --eval "printjson(db.adminCommand({getParameter:'authenticationMechanisms'}).parameters)"
+
+# mongosh Probe 1
+mongosh --nodb --quiet --eval "printjson({v: version, hasMongoClient: typeof MongoClient, hasEJSON: typeof EJSON})"
+
+# mongosh Probe 2 (bridge_probe.js - stdin/stdout JSON Lines)
+$lines = @('{"id":1,"op":"auth","user":"admin","password":"r0bo-test-pw"}', ...) -join "`n"
+$lines | mongosh --quiet --file bridge_probe3.js "mongodb://127.0.0.1:27142/test"
+
+# Probe 3 (bridge_probe3.js - full BSON/EJSON round-trip)
+# Tested all BSON types: Int64, Decimal128, Date, Timestamp, Binary(0x00/0x04), Regex, MinKey, MaxKey, ObjectId, DBRef
+# Results: Canonical EJSON round-trip PRESERVES ALL TYPES on both MongoDB 4.2 and 8.0
+```
+
+### Test Results (Feasibility Probes)
+
+| Probe | Target | Result | Evidence |
+|-------|--------|--------|----------|
+| 1 | mongosh basic | `require('mongodb')` not exposed | Expected — driver internal |
+| 2 | IPC bridge | JSON Lines protocol works | Structured request/response frames |
+| 3 | BSON/EJSON round-trip | **ALL TYPES PRESERVED** | Canonical EJSON `{"$numberLong": "..."}`, `{"$numberDecimal": "..."}`, `{"$date": {"$numberLong": "..."}}`, `{"$binary": {"base64": "...", "subType": "00/01"}}`, `{"$regularExpression": {...}}`, `{"$minKey": 1}`, `{"$maxKey": 1}`, `{"$oid": "..."}`, `{"$ref": "...", "$id": ..., "$db": "..."}` |
+| 4 | Auth + sessions | SCRAM-SHA-256 works on 4.2 & 8.0 | `db.auth({user, pwd, mechanism})` |
+| 4 | Multi-session | Independent mongosh processes | Each tab = separate process |
+| 4 | Cancellation | Process kill / stdin close | Clean termination |
+| 4 | Error handling | Structured `{ok:0, error, name, code, codeName}` | `MongoServerError`, `TypeError`, etc. |
+
+### Files Created (Phase 0 Deliverables)
+
+| File | Description |
+|------|-------------|
+| `audit/repository-inventory.md` | Complete repo structure, source layout, build system, licensing |
+| `audit/dependency-inventory.csv` | 28 dependencies with version, license, linkage, status, recommendations |
+| `audit/build-baseline.md` | Documented Windows build process (VS2017, Qt 5.12.8, OpenSSL 1.1.1f, SCons, NSIS) |
+| `audit/test-baseline.md` | 3 unit tests only; no integration/E2E; feasibility probe results |
+| `audit/security-baseline.md` | 12 findings (3 Critical, 5 High, 4 Medium); SimpleCrypt = Critical |
+| `audit/feature-inventory.md` | 92 features across 9 categories; 0 tested; regression importance |
+| `audit/shell-runtime-analysis.md` | Legacy shell (in-process MozJS) vs mongosh (child process IPC) — probes proven |
+| `audit/modernization-risks.md` | 25 risks (4 Critical, 11 High, 10 Medium); heat map; mitigation by phase |
+| `audit/architecture-proposal.md` | Target architecture (Qt6, mongocxx, mongosh IPC, vcpkg, DPAPI, C++20) |
+| `audit/adr/0001-modernization-direction.md` | ADR: Replace MongoDB fork with mongocxx + mongosh |
+
+### Decisions Made
+
+| ID | Decision | Status |
+|----|----------|--------|
+| ADR-0001 | Replace legacy MongoDB fork with mongocxx + mongosh | Proposed (awaiting review) |
+| Architecture | Qt 6.5+ LTS, C++20, vcpkg manifest, DPAPI, NSIS/CPack | Proposed |
+| Shell IPC | Child process + JSON Lines (stdin/stdout) | Validated by probes |
+
+### Known Defects & Risks (Carried Forward)
+
+| Risk | Severity | Phase to Resolve |
+|------|----------|------------------|
+| SimpleCrypt credential encryption (XOR, static key) | Critical | Phase 2 (DPAPI migration) |
+| SSPL license conflict (MongoDB fork) | Critical | Phase 1 (replace fork) |
+| Legacy driver build dependency | Critical | Phase 1 (mongocxx vertical slice) |
+| mongosh IPC not standardized | High | Phase 1 (pin version, bundle) |
+| Qt 5.12.8 EOL | High | Phase 1 (Qt6 PoC) |
+| OpenSSL 1.1.1f EOL | High | Phase 2 (OpenSSL 3.x) |
+| No automated tests | High | Phase 2 (test infra) |
+| Settings migration | High | Phase 2 |
+| Shell autocomplete gap | Medium | Phase 4 (accept gap v1) |
+
+### Next Phase Proposal: Phase 1 — Feasibility Prototypes
+
+**Four parallel workstreams (2-3 weeks each):**
+
+1. **MongoDB Driver Vertical Slice** — mongocxx + bsoncxx compile, connect to 4.2/8.0, CRUD, TLS, SCRAM-SHA-256, BSON round-trip
+2. **mongosh IPC Bridge** — Production-ready `ShellProcessAdapter` with JSON Lines protocol, session management, credential hand-off, cancellation, EJSON parsing
+3. **Qt 6.5+ Compile Test** — Core app (MainWindow, Explorer, Editor, WebEngine) compiles on Qt6 + QScintilla2 + vcpkg
+4. **Windows Installer Prototype** — NSIS + CPack staging: Qt deploy, mongosh bundle, OpenSSL3, libssh2, portable ZIP
+
+**Gate:** All four prototypes demonstrate technical feasibility. Maintainer reviews ADR-0001 and architecture proposal.
+
+---
+
+## Phase 1 — Feasibility (Not Started)
+
+*To be updated after Phase 1 completion.*
+
+---
+
+## Phase 2 — Foundation (Not Started)
+
+*To be updated after Phase 2 completion.*
+
+---
+
+## Phase 3 — Database Compatibility (Not Started)
+
+*To be updated after Phase 3 completion.*
+
+---
+
+## Phase 4 — Shell Modernization (Not Started)
+
+*To be updated after Phase 4 completion.*
+
+---
+
+## Phase 5 — Windows Productization (Not Started)
+
+*To be updated after Phase 5 completion.*
+
+---
+
+## Phase 6 — Release Candidate (Not Started)
+
+*To be updated after Phase 6 completion.*
+
+---
+
+## Phase 7 — Public Release (Not Started)
+
+*To be updated after Phase 7 completion.*

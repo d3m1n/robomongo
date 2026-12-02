@@ -1,0 +1,21 @@
+name,version,source_url,license,linkage,maintenance_status,known_vulnerabilities,build_reproducibility,redistribution_constraints,upgrade_recommendation
+Robo 3T (project),1.4.4,github.com/d3m1n/robomongo,GPL-3.0-only,static (app),unmaintained upstream (2021),multiple (Qt, OpenSSL, MongoDB fork),low (requires specific forked MongoDB build),GPL-3.0 source distribution required,full modernization
+Qt5,5.12.8,download.qt.io,LGPL-3.0 / GPL-2.0 / commercial,shared (DLLs),LTS ended Nov 2023,multiple CVEs in 5.12.x,high (official binaries),LGPL dynamic linking OK; static requires commercial or GPL,upgrade to Qt 6.x LTS (6.5+) or Qt 5.15 LTS commercial
+MongoDB shell fork (robomongo-shell),~4.2 era,github.com/paralect/robomongo-shell,SSPL-1.0,static (object files),unmaintained,inherits MongoDB 4.2 CVEs,very low (requires SCons build, object file lists),SSPL may conflict with GPL-3.0,REPLACE with mongosh + official driver
+OpenSSL,1.1.1f,openssl.org,Apache-2.0,shared (DLLs),EOL Sep 2023,many CVEs post-1.1.1f,high (build from source),no restrictions,upgrade to 3.0.x or 3.2.x LTS
+libssh2,1.9.0 (Win/macOS),1.7.0 (Linux),libssh2.org,BSD-3-Clause,static (built from source),maintained,check for CVEs,high (vendored source),no restrictions,upgrade to latest 1.11.x
+qjson,0.8.1,github.com/flavio/qjson,LGPL-2.1,static (QJSON_STATIC),unmaintained (2015),unknown,medium (vendored),LGPL static linking obligations,replace with Qt JSON (QJsonDocument) or nlohmann/json
+qscintilla,2.8.4,riverbankcomputing.com,GPL-3.0 with Qt exception,static (built from source),maintained,check for CVEs,medium (vendored),GPL exception must be preserved,upgrade to 2.14.x or replace with QPlainTextEdit + syntax highlighter
+esprima,2.7.3,github.com/jquery/esprima,BSD-2-Clause,static (vendored),archived (2020),unknown,high (vendored source),no restrictions,not needed if mongosh replaces shell
+googletest,1.8.1,github.com/google/googletest,BSD-3-Clause,static (built from source),maintained,none,high (vendored),no restrictions,upgrade to 1.14.x
+MongoDB C++ driver (mongocxx),NOT USED,github.com/mongodb/mongo-cxx-driver,Apache-2.0,N/A,N/A,N/A,N/A,N/A,ADOPT as replacement for legacy driver
+mongosh,2.4.2 (tested),github.com/mongodb-js/mongosh,Apache-2.0,external process,N/A,N/A,N/A,N/A,ADOPT as shell replacement (pin version)
+Node.js (bundled in mongosh),22.22.3 (in mongosh 2.4.2),nodejs.org,MIT,external process,active LTS,check Node CVEs,N/A,N/A,bundled with mongosh
+bson (npm),7.3.4 (in mongosh),github.com/mongodb/js-bson,Apache-2.0,external process,active,none,N/A,N/A,bundled with mongosh
+mongodb (npm driver),7.9.1 (in mongosh),github.com/mongodb/node-mongodb-native,Apache-2.0,external process,active,none,N/A,N/A,bundled with mongosh
+@mongosh/service-provider-core,5.6.2,github.com/mongodb-js/mongosh,Apache-2.0,external process,active,none,N/A,N/A,bundled with mongosh
+@mongosh/shell-api,5.9.12,github.com/mongodb-js/mongosh,Apache-2.0,external process,active,none,N/A,N/A,bundled with mongosh
+@mongosh/history,2.6.1,github.com/mongodb-js/mongosh,Apache-2.0,external process,active,none,N/A,N/A,bundled with mongosh
+@mongosh/arg-parser,5.6.3,github.com/mongodb-js/mongosh,Apache-2.0,external process,active,none,N/A,N/A,bundled with mongosh
+@mongosh/types,5.4.2,github.com/mongodb-js/mongosh,Apache-2.0,external process,active,none,N/A,N/A,bundled with mongosh
+@mongosh/i18n,2.26.0,github.com/mongodb-js/mongosh,Apache-2.0,external process,active,none,N/A,N/A,bundled with mongosh
