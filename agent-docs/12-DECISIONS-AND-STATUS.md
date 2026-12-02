@@ -20,9 +20,9 @@
 
 | ID | Decision | Evidence |
 |---|---|---|
-| D-01 | MongoDB driver: **mongocxx 4.1.4 + bsoncxx** (Apache-2.0) | ADR-0001; vcpkg `mongo-c-driver` 2.5.10 + source build of mongocxx 4.1.4 |
-| D-02 | Qt version: **Qt 6.8 LTS (6.8.3)** | Phase 1 PoC: installed via aqt, builds with MSVC 2022 |
-| D-03 | C++ standard: **C++17** (not C++20) | mongocxx 4.1.4 requires C++17; C++20 optional |
+| D-01 | MongoDB driver: **mongocxx 4.4.0 + bsoncxx** (Apache-2.0) | ADR-0001; vcpkg `mongo-cxx-driver` 4.4.0 (partially compatible with 4.2) |
+| D-02 | Qt version: **Qt 5.15.14 LTS** | Phase 2: Qt 6 not available in vcpkg snapshot; 5.15.14 LTS available |
+| D-03 | C++ standard: **C++17** (not C++20) | mongocxx 4.4.0 requires C++17; C++20 optional |
 | D-04 | `mongosh` integration: **child process + NDJSON IPC** | Phase 1 PoC: 60/60 checks on 4.2.24, 5.0.33, 6.0.28, 7.0.48, 8.0.38, 9.0.8 |
 | D-05 | Installer: **NSIS + Portable ZIP via CPack** | Architecture Proposal; Phase 5 |
 | D-06 | Min Windows 10 build | TBD (Phase 2) |
@@ -67,7 +67,7 @@ Update this table at every phase boundary.
 |---|---|---|---|
 | 0 — Audit | **Complete** | `audit/` directory with 10 deliverables; ADR-0001; feasibility probes | ✓ |
 | 1 — Feasibility | **Complete** | `poc/mongosh-ipc` 60/60 checks on 4.2-9.0; `poc/cxx-driver` builds via vcpkg toolchain, connects to 4.2.24/8.0.38/9.0.8 | ✓ |
-| 2 — Foundation | **In progress** | Adapter interfaces defined; vcpkg manifest + Qt5.15/mongocxx deps installing; BrandConfig; modern CMake | |
+| 2 — Foundation | **Paused** | Adapter interfaces defined; vcpkg manifest + Qt5.15/mongocxx deps installing; BrandConfig; modern CMake; DpapiCredentialStore; MongoAdapter | |
 | 3 — Database compatibility | Not started | | |
 | 4 — Shell modernization | Not started | | |
 | 5 — Windows productization | Not started | | |
