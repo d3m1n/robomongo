@@ -254,6 +254,18 @@ target_compile_definitions(qscintilla
         SCINTILLA_QT
         SCI_LEXER)
 
+# Third-party code: relax MSVC warnings (do not treat as errors)
+if(MSVC)
+    target_compile_options(qscintilla PRIVATE /W1)
+    target_compile_definitions(qscintilla PRIVATE _CRT_SECURE_NO_WARNINGS)
+    # Remove /WX inherited from global settings
+    get_target_property(_qsci_opts qscintilla COMPILE_OPTIONS)
+    if(_qsci_opts)
+        list(REMOVE_ITEM _qsci_opts "/WX")
+        set_target_properties(qscintilla PROPERTIES COMPILE_OPTIONS "${_qsci_opts}")
+    endif()
+endif()
+
 # Project produces three types of warnings that are all not critical.
 # We are turning them off to remove noise
 if (COMPILER_CLANG OR COMPILER_GCC)

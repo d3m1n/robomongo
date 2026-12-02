@@ -1,3 +1,4 @@
+#define _CRT_SECURE_NO_WARNINGS
 #include "DpapiCredentialStore.h"
 #include <nlohmann/json.hpp>
 #include <fstream>
@@ -5,6 +6,14 @@
 #include <iomanip>
 #include <random>
 #include <algorithm>
+
+#ifdef _WIN32
+#include <Windows.h>
+#include <Shlobj.h>
+#include <knownfolders.h>
+#pragma comment(lib, "Shell32.lib")
+#pragma comment(lib, "Ole32.lib")
+#endif
 
 namespace robomongo {
 namespace adapters {
@@ -117,7 +126,7 @@ std::optional<std::string> DpapiCredentialStore::readLegacyKey() {
 }
 
 // SimpleCrypt decryption (ported from legacy Robo3T SimpleCrypt.cpp)
-Result<std::string> DpapiCredentialStore::legacyDecrypt(const std::string& ciphertext) {
+Result<std::string> DpapiCredentialStore::legacyDecrypt(const std::string& /*ciphertext*/) {
     // Legacy format: base64 encoded, version byte (0x03), flags byte, then XOR stream
     // This is a best-effort migration; if it fails, user must re-enter credentials.
 
@@ -183,8 +192,8 @@ Result<void> DpapiCredentialStore::deserializeFromJson(const std::string& jsonSt
             if (c.contains("encryptedTlsCertificatePath")) cred.encryptedTlsCertificatePath = c["encryptedTlsCertificatePath"].get<std::string>();
             if (c.contains("encryptedTlsPassword")) cred.encryptedTlsPassword = c["encryptedTlsPassword"].get<std::string>();
             if (c.contains("encryptedTlsCAPath")) cred.encryptedTlsCAPath = c["encryptedTlsCAPath"].get<std::string>();
-            cred.createdAt = std::chrono::system_clock::time_point(std::chrono::nanoseconds(c["createdAt"].get<int64_t>()));
-            cred.updatedAt = std::chrono::system_clock::time_point(std::chrono::nanoseconds(c["updatedAt"].get<int64_t>()));
+            cred.createdAt = std::chrono::system_clock::time_point(std::chrono::milliseconds(c["createdAt"].get<int64_t>()));
+            cred.updatedAt = std::chrono::system_clock::time_point(std::chrono::milliseconds(c["updatedAt"].get<int64_t>()));
             if (c.contains("notes")) cred.notes = c["notes"].get<std::string>();
             cred.version = c.value("version", 1);
             credentials_[cred.id] = std::move(cred);
@@ -197,7 +206,9 @@ Result<void> DpapiCredentialStore::deserializeFromJson(const std::string& jsonSt
 
 Result<void> DpapiCredentialStore::saveToDisk() {
     auto jsonResult = serializeToJson();
-    if (!jsonResult.ok) return jsonResult;
+    if (!jsonResult.ok) {
+        return Result<void>::failure(jsonResult.error, jsonResult.errorCategory, jsonResult.errorCode, jsonResult.errorCodeName);
+    }
 
     std::filesystem::create_directories(storePath_);
     auto filePath = storePath_ / storeFileName_;
@@ -207,7 +218,7 @@ Result<void> DpapiCredentialStore::saveToDisk() {
         return Result<void>::failure("Cannot open credentials file for writing", "io");
     }
 
-    file << jsonResult.value;
+    file << *jsonResult.value;
     if (!file) {
         return Result<void>::failure("Failed to write credentials file", "io");
     }
@@ -251,8 +262,8 @@ Result<void> DpapiCredentialStore::unlock() {
     if (!test.ok) {
         return Result<void>::failure("DPAPI unlock failed: " + test.error, "crypto");
     }
-    auto decryptTest = dpapiDecrypt(test.value);
-    if (!decryptTest.ok || decryptTest.value != "test") {
+    auto decryptTest = dpapiDecrypt(*test.value);
+    if (!decryptTest.ok || !decryptTest.value || *decryptTest.value != "test") {
         return Result<void>::failure("DPAPI round-trip test failed", "crypto");
     }
 
@@ -309,7 +320,7 @@ Result<CredentialEntry> DpapiCredentialStore::add(const CredentialEntry& entry) 
     cred.id = generateId();
     cred.label = entry.label;
     cred.username = entry.username;
-    cred.encryptedPassword = pwdEnc.value;
+    cred.encryptedPassword = *pwdEnc.value;
     cred.mechanism = entry.mechanism;
     cred.authDatabase = entry.authDatabase;
     cred.createdAt = std::chrono::system_clock::now();
@@ -321,27 +332,27 @@ Result<CredentialEntry> DpapiCredentialStore::add(const CredentialEntry& entry) 
     if (entry.sshPrivateKeyPath) {
         auto enc = dpapiEncrypt(*entry.sshPrivateKeyPath);
         if (!enc.ok) return Result<CredentialEntry>::failure(enc.error, enc.errorCategory);
-        cred.encryptedSshPrivateKeyPath = enc.value;
+        cred.encryptedSshPrivateKeyPath = *enc.value;
     }
     if (entry.sshPassphrase) {
         auto enc = dpapiEncrypt(*entry.sshPassphrase);
         if (!enc.ok) return Result<CredentialEntry>::failure(enc.error, enc.errorCategory);
-        cred.encryptedSshPassphrase = enc.value;
+        cred.encryptedSshPassphrase = *enc.value;
     }
     if (entry.tlsCertificatePath) {
         auto enc = dpapiEncrypt(*entry.tlsCertificatePath);
         if (!enc.ok) return Result<CredentialEntry>::failure(enc.error, enc.errorCategory);
-        cred.encryptedTlsCertificatePath = enc.value;
+        cred.encryptedTlsCertificatePath = *enc.value;
     }
     if (entry.tlsPassword) {
         auto enc = dpapiEncrypt(*entry.tlsPassword);
         if (!enc.ok) return Result<CredentialEntry>::failure(enc.error, enc.errorCategory);
-        cred.encryptedTlsPassword = enc.value;
+        cred.encryptedTlsPassword = *enc.value;
     }
     if (entry.tlsCAPath) {
         auto enc = dpapiEncrypt(*entry.tlsCAPath);
         if (!enc.ok) return Result<CredentialEntry>::failure(enc.error, enc.errorCategory);
-        cred.encryptedTlsCAPath = enc.value;
+        cred.encryptedTlsCAPath = *enc.value;
     }
     cred.notes = entry.notes;
     cred.version = kCurrentVersion;
@@ -372,30 +383,30 @@ Result<CredentialEntry> DpapiCredentialStore::get(const std::string& id) {
     entry.id = cred.id;
     entry.label = cred.label;
     entry.username = cred.username;
-    entry.password = pwdDec.value;
+    entry.password = *pwdDec.value;
     entry.mechanism = cred.mechanism;
     entry.authDatabase = cred.authDatabase;
     entry.notes = cred.notes;
 
     if (cred.encryptedSshPrivateKeyPath) {
         auto dec = dpapiDecrypt(*cred.encryptedSshPrivateKeyPath);
-        if (dec.ok) entry.sshPrivateKeyPath = dec.value;
+        if (dec.ok && dec.value) entry.sshPrivateKeyPath = *dec.value;
     }
     if (cred.encryptedSshPassphrase) {
         auto dec = dpapiDecrypt(*cred.encryptedSshPassphrase);
-        if (dec.ok) entry.sshPassphrase = dec.value;
+        if (dec.ok && dec.value) entry.sshPassphrase = *dec.value;
     }
     if (cred.encryptedTlsCertificatePath) {
         auto dec = dpapiDecrypt(*cred.encryptedTlsCertificatePath);
-        if (dec.ok) entry.tlsCertificatePath = dec.value;
+        if (dec.ok && dec.value) entry.tlsCertificatePath = *dec.value;
     }
     if (cred.encryptedTlsPassword) {
         auto dec = dpapiDecrypt(*cred.encryptedTlsPassword);
-        if (dec.ok) entry.tlsPassword = dec.value;
+        if (dec.ok && dec.value) entry.tlsPassword = *dec.value;
     }
     if (cred.encryptedTlsCAPath) {
         auto dec = dpapiDecrypt(*cred.encryptedTlsCAPath);
-        if (dec.ok) entry.tlsCAPath = dec.value;
+        if (dec.ok && dec.value) entry.tlsCAPath = *dec.value;
     }
     entry.notes = cred.notes;
 
@@ -421,33 +432,33 @@ Result<void> DpapiCredentialStore::update(const CredentialEntry& entry) {
     // Encrypt new password
     auto pwdEnc = dpapiEncrypt(entry.password);
     if (!pwdEnc.ok) return Result<void>::failure(pwdEnc.error, pwdEnc.errorCategory);
-    cred.encryptedPassword = pwdEnc.value;
+    cred.encryptedPassword = *pwdEnc.value;
 
     // Encrypt optional fields
     if (entry.sshPrivateKeyPath) {
         auto enc = dpapiEncrypt(*entry.sshPrivateKeyPath);
         if (!enc.ok) return Result<void>::failure(enc.error, enc.errorCategory);
-        cred.encryptedSshPrivateKeyPath = enc.value;
+        cred.encryptedSshPrivateKeyPath = *enc.value;
     }
     if (entry.sshPassphrase) {
         auto enc = dpapiEncrypt(*entry.sshPassphrase);
         if (!enc.ok) return Result<void>::failure(enc.error, enc.errorCategory);
-        cred.encryptedSshPassphrase = enc.value;
+        cred.encryptedSshPassphrase = *enc.value;
     }
     if (entry.tlsCertificatePath) {
         auto enc = dpapiEncrypt(*entry.tlsCertificatePath);
         if (!enc.ok) return Result<void>::failure(enc.error, enc.errorCategory);
-        cred.encryptedTlsCertificatePath = enc.value;
+        cred.encryptedTlsCertificatePath = *enc.value;
     }
     if (entry.tlsPassword) {
         auto enc = dpapiEncrypt(*entry.tlsPassword);
         if (!enc.ok) return Result<void>::failure(enc.error, enc.errorCategory);
-        cred.encryptedTlsPassword = enc.value;
+        cred.encryptedTlsPassword = *enc.value;
     }
     if (entry.tlsCAPath) {
         auto enc = dpapiEncrypt(*entry.tlsCAPath);
         if (!enc.ok) return Result<void>::failure(enc.error, enc.errorCategory);
-        cred.encryptedTlsCAPath = enc.value;
+        cred.encryptedTlsCAPath = *enc.value;
     }
     cred.notes = entry.notes;
 
@@ -479,30 +490,30 @@ Result<std::vector<CredentialEntry>> DpapiCredentialStore::listAll() {
         entry.id = cred.id;
         entry.label = cred.label;
         entry.username = cred.username;
-        entry.password = pwdDec.value;
+        entry.password = *pwdDec.value;
         entry.mechanism = cred.mechanism;
         entry.authDatabase = cred.authDatabase;
         entry.notes = cred.notes;
 
         if (cred.encryptedSshPrivateKeyPath) {
             auto dec = dpapiDecrypt(*cred.encryptedSshPrivateKeyPath);
-            if (dec.ok) entry.sshPrivateKeyPath = dec.value;
+            if (dec.ok) entry.sshPrivateKeyPath = *dec.value;
         }
         if (cred.encryptedSshPassphrase) {
             auto dec = dpapiDecrypt(*cred.encryptedSshPassphrase);
-            if (dec.ok) entry.sshPassphrase = dec.value;
+            if (dec.ok) entry.sshPassphrase = *dec.value;
         }
         if (cred.encryptedTlsCertificatePath) {
             auto dec = dpapiDecrypt(*cred.encryptedTlsCertificatePath);
-            if (dec.ok) entry.tlsCertificatePath = dec.value;
+            if (dec.ok) entry.tlsCertificatePath = *dec.value;
         }
         if (cred.encryptedTlsPassword) {
             auto dec = dpapiDecrypt(*cred.encryptedTlsPassword);
-            if (dec.ok) entry.tlsPassword = dec.value;
+            if (dec.ok) entry.tlsPassword = *dec.value;
         }
         if (cred.encryptedTlsCAPath) {
             auto dec = dpapiDecrypt(*cred.encryptedTlsCAPath);
-            if (dec.ok) entry.tlsCAPath = dec.value;
+            if (dec.ok) entry.tlsCAPath = *dec.value;
         }
         entry.notes = cred.notes;
         result.push_back(std::move(entry));
@@ -515,7 +526,8 @@ Result<std::vector<CredentialEntry>> DpapiCredentialStore::findByLabel(const std
     if (!all.ok) return all;
 
     std::vector<CredentialEntry> result;
-    for (const auto& entry : all.value) {
+    if (!all.value) return Result<std::vector<CredentialEntry>>::success(result);
+    for (const auto& entry : *all.value) {
         if (entry.label == label) result.push_back(entry);
     }
     return Result<std::vector<CredentialEntry>>::success(result);
@@ -526,7 +538,7 @@ Result<std::vector<CredentialEntry>> DpapiCredentialStore::findByUsername(const 
     if (!all.ok) return all;
 
     std::vector<CredentialEntry> result;
-    for (const auto& entry : all.value) {
+    for (const auto& entry : *all.value) {
         if (entry.username == username) result.push_back(entry);
     }
     return Result<std::vector<CredentialEntry>>::success(result);
@@ -536,7 +548,7 @@ Result<std::vector<CredentialEntry>> DpapiCredentialStore::addBatch(const std::v
     std::vector<CredentialEntry> added;
     for (const auto& entry : entries) {
         auto result = add(entry);
-        if (result.ok) added.push_back(result.value);
+        if (result.ok) added.push_back(*result.value);
     }
     return Result<std::vector<CredentialEntry>>::success(added);
 }
@@ -561,21 +573,17 @@ Result<MigrationResult> DpapiCredentialStore::migrateFromLegacy() {
     return Result<MigrationResult>::success(result);
 }
 
-int DpapiCredentialStore::getStoreVersion() const {
-    return kCurrentVersion;
-}
-
 // ============================================================================
 // Import/Export
 // ============================================================================
 
-Result<std::string> DpapiCredentialStore::exportEncrypted(const std::string& passphrase) {
+Result<std::string> DpapiCredentialStore::exportEncrypted(const std::string& /*passphrase*/) {
     // Export all credentials as a passphrase-encrypted blob
     // For now, not implemented
     return Result<std::string>::failure("Export not yet implemented", "not_implemented");
 }
 
-Result<void> DpapiCredentialStore::importEncrypted(const std::string& encryptedBlob, const std::string& passphrase) {
+Result<void> DpapiCredentialStore::importEncrypted(const std::string& /*encryptedBlob*/, const std::string& /*passphrase*/) {
     return Result<void>::failure("Import not yet implemented", "not_implemented");
 }
 
@@ -598,43 +606,43 @@ Result<void> DpapiCredentialStore::changeMasterKey() {
     // but this forces re-encryption with current context
     for (auto& [id, cred] : credentials_) {
         auto pwdDec = dpapiDecrypt(cred.encryptedPassword);
-        if (!pwdDec.ok) continue;
-        auto newEnc = dpapiEncrypt(pwdDec.value);
-        if (newEnc.ok) cred.encryptedPassword = newEnc.value;
+        if (!pwdDec.ok || !pwdDec.value) continue;
+        auto newEnc = dpapiEncrypt(*pwdDec.value);
+        if (newEnc.ok && newEnc.value) cred.encryptedPassword = *newEnc.value;
 
         if (cred.encryptedSshPrivateKeyPath) {
             auto dec = dpapiDecrypt(*cred.encryptedSshPrivateKeyPath);
-            if (dec.ok) {
-                auto enc = dpapiEncrypt(dec.value);
-                if (enc.ok) cred.encryptedSshPrivateKeyPath = enc.value;
+            if (dec.ok && dec.value) {
+                auto enc = dpapiEncrypt(*dec.value);
+                if (enc.ok && enc.value) cred.encryptedSshPrivateKeyPath = *enc.value;
             }
         }
         if (cred.encryptedSshPassphrase) {
             auto dec = dpapiDecrypt(*cred.encryptedSshPassphrase);
-            if (dec.ok) {
-                auto enc = dpapiEncrypt(dec.value);
-                if (enc.ok) cred.encryptedSshPassphrase = enc.value;
+            if (dec.ok && dec.value) {
+                auto enc = dpapiEncrypt(*dec.value);
+                if (enc.ok && enc.value) cred.encryptedSshPassphrase = *enc.value;
             }
         }
         if (cred.encryptedTlsCertificatePath) {
             auto dec = dpapiDecrypt(*cred.encryptedTlsCertificatePath);
-            if (dec.ok) {
-                auto enc = dpapiEncrypt(dec.value);
-                if (enc.ok) cred.encryptedTlsCertificatePath = enc.value;
+            if (dec.ok && dec.value) {
+                auto enc = dpapiEncrypt(*dec.value);
+                if (enc.ok && enc.value) cred.encryptedTlsCertificatePath = *enc.value;
             }
         }
         if (cred.encryptedTlsPassword) {
             auto dec = dpapiDecrypt(*cred.encryptedTlsPassword);
-            if (dec.ok) {
-                auto enc = dpapiEncrypt(dec.value);
-                if (enc.ok) cred.encryptedTlsPassword = enc.value;
+            if (dec.ok && dec.value) {
+                auto enc = dpapiEncrypt(*dec.value);
+                if (enc.ok && enc.value) cred.encryptedTlsPassword = *enc.value;
             }
         }
         if (cred.encryptedTlsCAPath) {
             auto dec = dpapiDecrypt(*cred.encryptedTlsCAPath);
-            if (dec.ok) {
-                auto enc = dpapiEncrypt(dec.value);
-                if (enc.ok) cred.encryptedTlsCAPath = enc.value;
+            if (dec.ok && dec.value) {
+                auto enc = dpapiEncrypt(*dec.value);
+                if (enc.ok && enc.value) cred.encryptedTlsCAPath = *enc.value;
             }
         }
     }

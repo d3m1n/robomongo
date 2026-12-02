@@ -5,6 +5,8 @@
   "dependencies": [
     "qt5-base",
     "qt5-svg",
+    "qscintilla",
+    "boost",
     "mongo-cxx-driver",
     { "name": "mongo-c-driver", "default-features": false, "features": ["openssl"] },
     { "name": "libssh2", "version>=": "1.11.1" },

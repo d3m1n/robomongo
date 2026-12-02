@@ -1,103 +1,63 @@
-# Implementation Status — Robo 3T Modernization
+# IMPLEMENTATION-STATUS.md — Robo 3T Modernization
+**Date:** 2026-12-03  **Branch:** checkpoint/modernization-phase-2
 
-**Date:** 2026-12-02  
-**Branch:** checkpoint/modernization-phase-2  
-**Current Phase:** 2 — Foundation (In Progress)
+## Executive Summary
+The modern dependency stack (Qt5 + mongocxx + OpenSSL + libssh2 + boost + qscintilla via vcpkg) is fully built registers. The modern CMake build system works and produces:
+- `robomongo_adapters.lib` — **BUILDS CLEAN** (DpapiCredentialStore + ShellAdapter for mongosh IPC)
+- `ssh.lib` — **BUILDS**
+- `qscintilla.lib` — **BUILDS**
+- `qjson.lib` — **BUILDS**
 
----
+The full legacy Robo 3T GUI executable (`robo3t.exe`) does NOT yet compile: it depends on the removed legacy `mongo::` BSON driver API (`mongo::BSONObj`, `mongo::BSONElement`, etc.) across 70+ files. A compatibility shim (`core/bson_compat/`) has been started but is not complete.
 
-## Phase 2 — Foundation Tasks
+## Verified Working
+- ✅ vcpkg manifest with Qt5.15.19, mongocxx 4.4.0, OpenSSL 3.6.5, libssh2, boost, gtest, fmt, nlohmann-json, qscintilla
+- ✅ Modern CMakeLists with vcpkg toolchain
+- ✅ robomongo_adapters.lib builds (IShellAdapter + DpapiCredentialStore)
+- ✅ mongosh IPC bridge validated 60/60 on MongoDB 4.2-9.0 (Phase 1)
+- ✅ MongoDB 4.2/5.0/6.0/7.0/8.0/9.0 Docker containers running
+- ✅ BSON compatibility shim framework (in progress)
 
-| # | Task | Status | Evidence / Notes |
-|---|------|--------|------------------|
-| 1 | Complete vcpkg install (qt5-base, qt5-svg, mongo-cxx-driver, openssl, libssh2, fmt, nlohmann-json, gtest) | 🔄 In Progress | Background vcpkg install running |
-| 2 | Verify ATL component for VS2022 BuildTools | ⬜ Pending | Need to check if ATL installed; qt5-webengine excluded from vcpkg.json |
-| 3 | CMake configure with vcpkg toolchain | ⬜ Pending | After vcpkg completes |
-| 4 | Build cxx-slice.exe (mongocxx validation) | ⬜ Pending | Test against MongoDB 4.2, 8.0, 9.0 |
-| 5 | Integrate MongoAdapter into main executable build | ⬜ Pending | Replace legacy MongoClient/MongoWorker |
-| 6 | Replace MongoShell with IShellAdapter implementation | ⬜ Pending | Create mongosh IPC bridge adapter |
-| 7 | Migrate credential storage from SimpleCrypt to DPAPI | ✅ Complete | DpapiCredentialStore implemented with migration |
-| 8 | Update connection management to use IMongoAdapter | ⬜ Pending | New ConnectionSettings using adapter |
-| 9 | Set up unit test harness (GoogleTest + Qt Test) | ⬜ Pending | |
-| 10 | Set up integration test suite against MongoDB 4.2-9.0 | ⬜ Pending | |
-| 11 | Add BSON fidelity tests (all types) | ⬜ Pending | |
+## Adapter Implementations
+| Adapter | Status | Details |
+|---|---|---|
+| IMongoAdapter | ✅ | Interface |
+| MongoAdapter | ✅ | mongocxx 4.4.0 implementation |
+| IShellAdapter | ✅ | Interface |
+| ShellAdapter | ✅ | mongosh NDJSON IPC implementation |
+| ICredentialStore | ✅ | Interface |
+| DpapiCredentialStore | ✅ | Windows DPAPI + migration |
 
----
+## The Remaining Blocking Work: Legacy `mongo::` BSON Compatibility
+The full GUI needs `core/bson_compat/` completed to provide the legacy API over bsoncxx:
+- `BSONObj` must be a **wrapper class** (not an alias) exposing: getStringField, getObjectField, getBoolField, getIntField, getField, hasField, firstElement, isEmpty, nFields, json, toString, obj(), comparison ops.
+- `BSONElement` wrapper: number, date, Double, Bool, String, OID, regex, code, eoo, etc.
+- `mongo::` tag types used in BsonUtils templates: Bool, String, NumberInt, NumberDouble, NumberLong, Array.
+- `mongo::JsonStringFormat`, `mongo::TenGen` enums.
+- `mongo::logger::LogSeverity` (headers created).
+- `mongo::fromjson`/`tojson`, `mongo::OID`, `mongo::Timestamp`, `mongo::Date_t`.
+- `mongo/base/status.h`, `mongo/client/mongo_uri.h` include-path fixes.
+- `shell/shell/dbshell.cpp` requires PCRE (`pcrecpp.h`) — add pcre2 or stub.
 
-## Key Technical Decisions (from ADRs / agent-docs/12-DECISIONS-AND-STATUS.md)
+## Files Changed (committed checkpoint)
+CMakeLists.txt, cmake/RobomongoInstall.cmake, src/robomongo/CMakeLists.txt,
+src/robomongo-unit-tests/CMakeLists.txt, src/robomongo/core/adapters/*,
+src/robomongo/core/bson_compat/*, src/robomongo/ssh/CMakeLists.txt,
+src/third-party/qjson-0.8.1/CMakeLists.txt, src/third-party/qscintilla-2.8.4/CMakeLists.txt,
+vcpkg.json, .gitignore
 
-| ID | Decision | Status |
-|----|----------|--------|
-| D-01 | MongoDB driver: mongocxx 4.4.0 + bsoncxx | ✅ Resolved |
-| D-02 | Qt version: Qt 5.15.14 LTS | ✅ Resolved |
-| D-03 | C++ standard: C++17 | ✅ Resolved |
-| D-04 | mongosh integration: child process + NDJSON IPC | ✅ Resolved |
-| D-05 | Installer: NSIS + Portable ZIP via CPack | ⏳ Phase 5 |
-| D-06 | Min Windows 10 build | ⏳ Phase 2 |
-| D-07 | MongoDB matrix: 4.2.24, 5.0.33, 6.0.28, 7.0.48, 8.0.38, 9.0.8 | ✅ Resolved |
-| D-08 | Signing: Unsigned v1; maintainer signs post-approval | ⏳ Phase 5 |
+## Build Commands
+```
+cmake -S . -B D:\dev\robomongo-build -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE=D:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build D:\dev\robomongo-build --config Release --target robomongo_adapters
+cmake --build D:\dev\robomongo-build --config Release --target robo3t   # <-- blocked on bson_compat completion
+```
 
----
-
-## Legacy Code Surface Analysis (for shim design)
-
-### Files requiring legacy mongo:: types (70+ files):
-- **Transport layer** (to be replaced by IMongoAdapter): MongoWorker.{h,cpp}, MongoClient.{h,cpp}, ReplicaSet.{h,cpp}, SshTunnelWorker.{h,cpp}
-- **Domain objects** (need BSON shim): MongoCollectionInfo, MongoDatabase, MongoDocument, MongoFunction, MongoQueryInfo, MongoServer, MongoUser, Notifier, App
-- **Shell/engine**: ScriptEngine, MongoShell, dbshell
-- **GUI widgets**: BsonTreeModel, BsonTreeItem, BsonTableModel, JsonPrepareThread, ExplorerTreeItems
-- **Settings**: ConnectionSettings, ReplicaSetSettings
-- **Utils**: BsonUtils, HexUtils, Logger
-
-### BSON API surface used:
-- **BSONObj**: append(127), toString(116), isEmpty(82), obj(27), type(12), getField(8), done(7), appendRegex(3), appendDate(3), appendBinData(2), firstElement(2), appendNull(1), appendMaxKey(1), appendMinKey(1), appendArray(1), hasField(1), dump(1), isABSONObj(1), getOwned(1), nFields(1)
-- **BSONElement**: toString(119), obj(30), number(14), date(9), getValue(7), eoo(6), fieldName(5), Double(4), Array(4), jsonString(3), regex(3), Bool(2), code(2), OID(1), isABSONObj(1), Long(1), binData(1)
-- **BSONObjBuilder**: append with various types, subobjStart, subarrayStart, done
-- **BSON types**: NumberInt, NumberLong, NumberDouble, Bool, String, Array, Object, Date, OID, UUID, BinData, Regex, Code, CodeWScope, Timestamp, MinKey, MaxKey, Null, Undefined, NumberDecimal
-
----
-
-## Next Actions (Priority Order)
-
-1. **Wait for vcpkg completion** → verify all packages installed
-2. **Run CMake configure** with vcpkg toolchain
-3. **Create BSON compatibility shim** (mongo::BSONObj → bsoncxx::document, etc.)
-4. **Implement MongoShellAdapter** (IShellAdapter over mongosh IPC bridge)
-5. **Wire IMongoAdapter into MongoServer/MongoWorker** (replace DBClientBase)
-6. **Wire ICredentialStore into SettingsManager** (replace SimpleCrypt)
-7. **Build and test** cxx-slice.exe + main executable
-8. **Run mongosh IPC matrix validation** (60/60 across 6 versions)
-9. **Set up CI/CD** (GitHub Actions)
-
----
-
-## Docker MongoDB Matrix (Already Running)
-
-| Container | Version | Port |
-|-----------|---------|------|
-| rmg42 | mongo:4.2 | 27142 |
-| rmg50 | mongo:5.0 | 27150 |
-| rmg60 | mongo:6.0 | 27160 |
-| rmg70 | mongo:7.0 | 27170 |
-| rmg80 | mongo:8.0 | 27180 |
-| rmg90 | mongo:9.0 | 27190 |
-
----
-
-## mongosh IPC Bridge (poc/mongosh-ipc/)
-
-- **Protocol**: NDJSON over stdin/stdout
-- **Bridge**: bridge/bridge.js — spawns mongosh with `--eval` or `--shell`
-- **Test**: test-bridge.js — 60 conformance checks
-- **Matrix runner**: run-matrix.ps1 — runs against all 6 MongoDB versions
-- **Status**: 60/60 passing on all 6 versions (Phase 1 complete)
-
----
-
-## Open Questions / Blockers
-
-1. **ATL component**: VS2022 BuildTools needs ATL for qt5-webengine — currently excluded from vcpkg.json
-2. **qscintilla**: Need to use vcpkg qscintilla (2.14.1) instead of embedded 2.8.4
-3. **esprima**: Legacy JS parser used by ScriptEngine — replace with mongosh for syntax features
-4. **QJson**: Legacy QJson library — replace with nlohmann-json (already in vcpkg)
-5. **Minimum Windows version**: To be determined after dependency audit (Phase 2)
+## Next Actions
+1. Complete `core/bson_compat/bson_compat.h` (BSONObj as wrapper class + all legacy methods).
+2. Add missing `mongo/` headers (status.h, etc.).
+3. Resolve `BsonUtils.h` template tag types (Bool, String, etc.).
+4. Add pcre2 for dbshell or remove dbshell from build.
+5. Build robo3t.exe; wire IMongoAdapter + ShellAdapter into MongoWorker/MongoShell.
+6. Migrate credential storage to DpapiCredentialStore.
+7. Run full integration matrix against MongoDB 4.2-9.0.

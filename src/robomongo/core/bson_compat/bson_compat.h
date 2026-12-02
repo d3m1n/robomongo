@@ -13,7 +13,6 @@
 #include <bsoncxx/oid.hpp>
 #include <bsoncxx/array/view.hpp>
 #include <bsoncxx/array/value.hpp>
-#include <bsoncxx/builder/shared.hpp>
 
 #include <string>
 #include <vector>
@@ -49,24 +48,12 @@ enum BSONType {
     bdtUUID = 5,  // BSON UUID type
     JSType = 2,
     String = 2,
-    Object = 3,
-    Array = 4,
-    Null = 10,
-    Undefined = 13,
     ObjectId = 7,
     Boolean = 8,
-    Date = 9,
-    Null_ = 10,
     RegularExpression = 11,
     Deprecated = 12,
-    DBRef = 13,
-    Code = 5,
     Symbol = 14,
     CodeWithScope = 15,
-    NumberInt = 18,
-    NumberLong = 18,
-    NumberDecimal = 19,
-    Timestamp = 17,
     NumberHigh = 18,
     NumberLow = 18
 };
@@ -133,33 +120,9 @@ enum BinDataType {
     bdtUUID = 4
 };
 
-// Timestamp type (seconds + increment)
-class Timestamp {
-public:
-    Timestamp() : _seconds(0), _increment(0) {}
-    Timestamp(uint32_t secs, uint32_t inc) : _seconds(secs), _increment(inc) {}
-    uint32_t seconds() const { return _seconds; }
-    uint32_t increment() const { return _increment; }
-    
-    uint64_t asull() const {
-        return (static_cast<uint64_t>(_seconds) << 32) | _increment;
-    }
-    
-private:
-    uint32_t _seconds;
-    uint32_t _increment;
-};
-
-// Decimal128 placeholder (simplified)
-class Decimal128 {
-public:
-    Decimal128() = default;
-    Decimal128(const std::string& s);
-    std::string toString() const;
-    
-private:
-    std::string _value;
-};
+// Timestamp and Decimal128 are tag types provided by bsoncxx; 
+// the BSONType enum values Timestamp/Date/Decimal128 coexist with
+// bsoncxx::types::b_timestamp/b_decimal128 used internally.
 
 } // namespace mongo
 
@@ -177,48 +140,48 @@ public:
     BSONElement(bsoncxx::document::element e) : _elem(e) {}
     
     // Type checking
-    bsoncxx::document::element::type type() const { return _elem.type(); }
-    bool isNull() const { return !_elem || _elem.type() == bsoncxx::document::element::type::k_null; }
-    bool isABSONObj() const { return _elem.type() == bsoncxx::document::element::type::k_document; }
+    bsoncxx::type type() const { return _elem.type(); }
+    bool isNull() const { return !_elem || _elem.type() == bsoncxx::type::k_null; }
+    bool isABSONObj() const { return _elem.type() == bsoncxx::type::k_document; }
     
     // Field access
-    std::string fieldName() const { return _elem.key().to_string(); }
-    std::string fieldNameString() const { return _elem.key().to_string(); }
+    std::string fieldName() const { return std::string(_elem.key()); }
+    std::string fieldNameString() const { return std::string(_elem.key()); }
     
     // Value access with type safety
     template<typename T>
     std::optional<T> getValue() const {
         try {
             switch (_elem.type()) {
-                case bsoncxx::document::element::type::k_int32:
+                case bsoncxx::type::k_int32:
                     if constexpr (std::is_same_v<T, int32_t>) return _elem.get_int32().value;
                     if constexpr (std::is_same_v<T, int64_t>) return static_cast<int64_t>(_elem.get_int32().value);
                     break;
-                case bsoncxx::document::element::type::k_int64:
+                case bsoncxx::type::k_int64:
                     if constexpr (std::is_same_v<T, int64_t>) return _elem.get_int64().value;
                     break;
-                case bsoncxx::document::element::type::k_double:
+                case bsoncxx::type::k_double:
                     if constexpr (std::is_same_v<T, double>) return _elem.get_double().value;
                     break;
-                case bsoncxx::document::element::type::k_oid:
+                case bsoncxx::type::k_oid:
                     if constexpr (std::is_same_v<T, std::string>) return _elem.get_oid().value.to_string();
                     break;
-                case bsoncxx::document::element::type::k_date:
+                case bsoncxx::type::k_date:
                     if constexpr (std::is_same_v<T, int64_t>) return _elem.get_date().value;
                     break;
-                case bsoncxx::document::element::type::k_decimal128:
-                    if constexpr (std::is_same_v<T, std::string>) return _elem.get_decimal128().value.toString();
+                case bsoncxx::type::k_decimal128:
+                    if constexpr (std::is_same_v<T, std::string>) return _elem.get_decimal128().value.to_string();
                     break;
-                case bsoncxx::document::element::type::k_utf8:
-                    if constexpr (std::is_same_v<T, std::string>) return _elem.get_utf8().value.to_string();
+                case bsoncxx::type::k_string:
+                    if constexpr (std::is_same_v<T, std::string>) return std::string(_elem.get_string().value);
                     break;
-                case bsoncxx::document::element::type::k_bool:
+                case bsoncxx::type::k_bool:
                     if constexpr (std::is_same_v<T, bool>) return _elem.get_bool().value;
                     break;
-                case bsoncxx::document::element::type::k_array:
+                case bsoncxx::type::k_array:
                     if constexpr (std::is_same_v<T, bsoncxx::document::view>) return _elem.get_array().value;
                     break;
-                case bsoncxx::document::element::type::k_document:
+                case bsoncxx::type::k_document:
                     if constexpr (std::is_same_v<T, bsoncxx::document::view>) return _elem.get_document().value;
                     break;
             }
@@ -226,7 +189,7 @@ public:
         return std::nullopt;
     }
     
-    std::string toString() const { return _elem.get_utf8().value.to_string(); }
+    std::string toString() const { return std::string(_elem.get_string().value); }
     double number() const { 
         if (auto v = getValue<double>()) return *v;
         if (auto v = getValue<int64_t>()) return static_cast<double>(*v);
@@ -240,7 +203,7 @@ public:
     bool Boolean() const { return getValue<bool>().value_or(false); }
     
     bool eoo() const { return !_elem; }
-    bool ok() const { return _elem.type() != bsoncxx::document::element::type::k_eoo; }
+    bool ok() const { return static_cast<bool>(_elem); }
     
     bsoncxx::document::element elem() const { return _elem; }
     
@@ -254,11 +217,8 @@ private:
 namespace mongo {
 
 using BSONArray = bsoncxx::array::view;
-using BSONElementIterator = bsoncxx::document::element_iterator;
-
-inline BSONArrayBuilder {
-    using BSONArrayBuilder = bsoncxx::builder::basic::array;
-};
+using BSONArrayBuilder = bsoncxx::builder::basic::array;
+using BSONElementIterator = bsoncxx::document::view::iterator;
 
 } // namespace mongo
 

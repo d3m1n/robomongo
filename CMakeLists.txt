@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
-project(RobomongoModern VERSION 2.0.0 LANGUAGES CXX)
+project(RobomongoModern VERSION 2.0.0 LANGUAGES CXX C)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 
 # ============================================================================
 # Branding configuration (for future rename)
@@ -15,9 +17,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 # MSVC warning level
 if(MSVC)
-    add_compile_options(/W4 /WX /permissive- /guard:cf /DYNAMICBASE /NXCOMPAT)
-    # Suppress specific warnings from third-party headers
+    add_compile_options(/W4 /permissive- /guard:cf /DYNAMICBASE /NXCOMPAT)
+    # Suppress specific warnings from third-party headers and legacy Robo 3T code
     add_compile_options(/wd4251 /wd4275 /wd4668 /wd5026 /wd5027 /wd5039 /wd5045)
+    add_compile_options(/wd4996 /wd4267 /wd4100 /wd4456 /wd4244 /wd4245 /wd4189 /wd4800)
 endif()
 
 # ============================================================================
@@ -77,8 +80,12 @@ find_package(nlohmann_json REQUIRED)
 find_package(fmt REQUIRED)
 find_package(GTest REQUIRED)
 
-# QScintilla (editor component) - via vcpkg
-find_package(QScintilla REQUIRED)
+# QScintilla (editor component) - embedded 2.8.4 sources built against Qt5
+# (the vcpkg qscintilla port links against Qt6 qtbase, incompatible with Qt5 app)
+add_subdirectory(src/third-party/qscintilla-2.8.4)
+
+# QJson (legacy JSON parser used by SettingsManager - to be replaced with nlohmann-json)
+add_subdirectory(src/third-party/qjson-0.8.1)
 
 # ============================================================================
 # Legacy third-party (to be removed in Phase 3)

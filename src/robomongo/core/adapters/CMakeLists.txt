@@ -29,6 +29,8 @@ target_link_libraries(robomongo_adapters PUBLIC
     nlohmann_json::nlohmann_json
     Qt5::Core
     Qt5::Network
+    mongo::bsoncxx_shared
+    mongo::mongocxx_shared
 )
 
 # Windows-specific: link against Crypt32 for DPAPI

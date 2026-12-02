@@ -28,7 +28,18 @@ add_library(ssh ssh.c log.c array.c)
 
 target_link_libraries(ssh
     PUBLIC
-        libssh2)
+        libssh2::libssh2_shared)
+
+# Third-party C code: don't treat warnings as errors
+if(MSVC)
+    target_compile_options(ssh PRIVATE /W0)
+    target_compile_definitions(ssh PRIVATE _CRT_SECURE_NO_WARNINGS)
+    get_target_property(_ssh_opts ssh COMPILE_OPTIONS)
+    if(_ssh_opts)
+        list(REMOVE_ITEM _ssh_opts "/WX")
+        set_target_properties(ssh PROPERTIES COMPILE_OPTIONS "${_ssh_opts}")
+    endif()
+endif()
 
 target_include_directories(ssh
     PUBLIC

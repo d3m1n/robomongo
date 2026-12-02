@@ -187,7 +187,7 @@ Result<void> ShellAdapter::closeSession(ShellSessionId sessionId) {
         }
     }
 
-    return Result<void>::success({});
+    return Result<void>::success();
 }
 
 Result<ShellSession> ShellAdapter::getSession(ShellSessionId sessionId) {
@@ -295,7 +295,7 @@ Result<void> ShellAdapter::addToHistory(ShellSessionId sessionId, const std::str
     auto it = _sessions.find(sessionId);
     if (it == _sessions.end()) return Result<void>::failure("Session not found");
     it->second->session.history.push_back(code);
-    return Result<void>::success({});
+    return Result<void>::success();
 }
 
 Result<void> ShellAdapter::clearHistory(ShellSessionId sessionId) {
@@ -303,7 +303,7 @@ Result<void> ShellAdapter::clearHistory(ShellSessionId sessionId) {
     auto it = _sessions.find(sessionId);
     if (it == _sessions.end()) return Result<void>::failure("Session not found");
     it->second->session.history.clear();
-    return Result<void>::success({});
+    return Result<void>::success();
 }
 
 Result<void> ShellAdapter::sendRequest(SessionProcess& proc, const std::string& jsonReq) {
@@ -317,7 +317,7 @@ Result<void> ShellAdapter::sendRequest(SessionProcess& proc, const std::string& 
         return Result<void>::failure("Failed to write request to mongosh process stdin");
     }
 
-    return Result<void>::success({});
+    return Result<void>::success();
 }
 
 Result<std::string> ShellAdapter::waitForResponse(SessionProcess& proc, std::chrono::milliseconds timeout) {

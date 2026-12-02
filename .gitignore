@@ -1,6 +1,9 @@
 # Robomongo-specific
-
+/vcpkg_installed/
 CMakeLists.txt.user*
+/build
+/build2
+/out/
 
 .sconsign.dblite
 .sconf_temp

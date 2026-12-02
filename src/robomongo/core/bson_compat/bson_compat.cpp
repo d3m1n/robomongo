@@ -65,4 +65,9 @@ std::string digestToString(const std::string& input) {
     return toHexLower(input).substr(0, 32);
 }
 
+// Global SSL params definition
+SSLParams sslGlobalParams;
+serverGlobalParamsType serverGlobalParams;
+ShellGlobalParams shellGlobalParams;
+
 } // namespace mongo

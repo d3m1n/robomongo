@@ -83,7 +83,7 @@ endif()
 
 # Install binary
 install(
-    TARGETS robomongo
+    TARGETS ${PRODUCT_EXECUTABLE_NAME}
     RUNTIME DESTINATION ${bin_dir}
     BUNDLE DESTINATION .)
 

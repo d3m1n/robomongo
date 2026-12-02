@@ -49,8 +49,9 @@ set(CORE_SOURCES
     core/utils/StdUtils.cpp
     core/utils/Logger.cpp
     core/utils/BsonUtils.cpp
-    core/utils/StringOperations.cpp
-    core/utils/common.cpp
+    core/bson_compat/bson_compat.cpp
+    utils/StringOperations.cpp
+    utils/common.cpp
     core/HexUtils.cpp
     core/Event.cpp
     core/Enums.cpp
@@ -202,13 +203,14 @@ target_link_libraries(${PRODUCT_EXECUTABLE_NAME}
     PRIVATE
         robomongo_adapters          # Modern adapters library
         robomongo_ssh               # SSH tunnel (legacy, to be replaced)
-        mongocxx::mongocxx_shared   # Modern MongoDB driver
-        bsoncxx::bsoncxx_shared     # BSON library
+        mongo::mongocxx_shared      # Modern MongoDB driver
+        mongo::bsoncxx_shared       # BSON library
         OpenSSL::SSL
         OpenSSL::Crypto
-        libssh2                     # SSH (to be replaced by adapter)
+        libssh2::libssh2_shared      # SSH (to be replaced by adapter)
         fmt::fmt
         nlohmann_json::nlohmann_json
+        qscintilla
         Threads::Threads
 )
 
@@ -271,6 +273,10 @@ target_compile_definitions(${PRODUCT_EXECUTABLE_NAME} PRIVATE
     MONGODB_VERSION="4.2+"  # Minimum supported
     OPENSSL_VERSION="${OPENSSL_VERSION}"
     LIBSSH2_VERSION="${LIBSSH2_VERSION}"
+    QJSON_VERSION=""
+    QSCINTILLA_VERSION_STR="${QSCINTILLA_VERSION}"
+    GOOGLE_TEST_VERSION="${GOOGLE_TEST_VERSION}"
+    ESPRIMA_VERSION=""
     PROJECT_NAME_LOWERCASE="robo3t"
     PRODUCT_DISPLAY_NAME="${PRODUCT_DISPLAY_NAME}"
     PRODUCT_EXECUTABLE_NAME="${PRODUCT_EXECUTABLE_NAME}"
@@ -317,8 +323,10 @@ endif()
 # Include directories
 # ============================================================================
 target_include_directories(${PRODUCT_EXECUTABLE_NAME} PRIVATE
+    ${CMAKE_HOME_DIRECTORY}/src
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/core
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/bson_compat
     ${CMAKE_CURRENT_SOURCE_DIR}/gui
     ${CMAKE_SOURCE_DIR}/src/robomongo/core/adapters
 )
@@ -334,11 +342,12 @@ target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE
     ${WebEngineWidgets}
     robomongo_adapters
     robomongo_ssh
-    mongocxx::mongocxx_shared
-    bsoncxx::bsoncxx_shared
+    mongo::mongocxx_shared
+    mongo::bsoncxx_shared
     OpenSSL::SSL
     OpenSSL::Crypto
-    libssh2
+    libssh2::libssh2_shared
+    qjson
     fmt::fmt
     nlohmann_json::nlohmann_json
     Threads::Threads
@@ -381,19 +390,12 @@ endif()
 # ============================================================================
 # Install
 # ============================================================================
+include(RobomongoInstallQt)
 include(RobomongoInstall)
 
 # ============================================================================
-# Legacy test targets (to be modernized)
+# Legacy test targets - removed (replaced by src/robomongo-unit-tests)
 # ============================================================================
-add_executable(tests WIN32 EXCLUDE_FROM_ALL app/main_test.cpp gui/editors/JSLexer.cpp)
-target_link_libraries(tests PRIVATE Qt6::Widgets robomongo_adapters nlohmann_json::nlohmann_json fmt::fmt GTest::GTest GTest::Main)
-target_include_directories(tests PRIVATE ${CMAKE_HOME_DIRECTORY}/src)
-
-# Legacy shell target (for compilation test only)
-add_executable(shell EXCLUDE_FROM_ALL shell/shell/dbshell.cpp)
-target_link_libraries(shell PRIVATE robomongo_adapters)
-target_include_directories(shell PRIVATE ${CMAKE_SOURCE_DIR}/src)
 
 # ============================================================================
 # Build number (git hash)
