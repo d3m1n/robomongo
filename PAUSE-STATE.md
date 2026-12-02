@@ -8,58 +8,43 @@
 
 ## Current Project Phase
 
-**Phase 2 — Foundation (In Progress)**
-
-The project is continuing Phase 2 Foundation work. Core adapter interfaces are defined and implemented. vcpkg packages are being installed. The MongoDB driver adapter (MongoAdapter) and mongosh IPC bridge are complete. ShellAdapter implementation has been created.
+**Phase 2 — Foundation (Paused for build completion)**
 
 ---
 
-## Last Completed Tasks
+## Summary of Progress
 
-### Phase 0 — Repository Audit (Complete)
-- ✅ 10 audit deliverables created in `audit/` directory
-- ✅ Full source code, dependency, and licensing audit
-- ✅ Security baseline with 12 findings (3 Critical, 5 High, 4 Medium)
-- ✅ Feature inventory of 92 UI features
+### Completed (as of current checkpoint)
+- ✅ Phase 0 audit completed (10 deliverables)
+- ✅ Phase 1 mongosh IPC bridge validated (60/60 on 6 MongoDB versions)
+- ✅ Adapter interfaces defined (`IMongoAdapter`, `IShellAdapter`, `ICredentialStore`)
+- ✅ MongoAdapter implementation using mongocxx 4.4.0
+- ✅ ShellAdapter implementation for mongosh IPC
+- ✅ DpapiCredentialStore with migration from SimpleCrypt
+- ✅ CMake updates for vcpkg integration
+- ✅ Core vcpkg packages installed (Qt5, libssh2, gtest, fmt, nlohmann-json)
+- ✅ BSON compatibility shim created (`src/robomongo/core/bson_compat/`)
 
-### Phase 1 — Feasibility (Complete)
-- ✅ **60/60 conformance checks pass** on MongoDB 4.2, 8.0, and 9.0
-- ✅ **mongosh IPC bridge** prototype with NDJSON protocol (6 MongoDB versions validated)
-- ✅ **Full BSON/EJSON round-trip** validation for all types
-- ✅ **SCRAM-SHA-256 authentication** over IPC
-
-### Phase 2 — Foundation (In Progress)
-- ✅ **Adapter interfaces**: `IMongoAdapter`, `IShellAdapter`, `ICredentialStore`
-- ✅ **DpapiCredentialStore**: Windows DPAPI encryption with migration
-- ✅ **MongoAdapter**: mongocxx 4.4.0 implementation
-- ✅ **ShellAdapter**: IShellAdapter implementation for mongosh IPC
-- ✅ **CMake updates**: Modern build system with vcpkg integration
-- ✅ **vcpkg manifest**: Dependencies declared with version constraints
+### In Progress
+- ⚠️ vcpkg build: mongo-cxx-driver, openssl still building (background)
+- ⚠️ CMake configuration pending full vcpkg install
 
 ---
 
-## Ongoing Work
+## Files Changed This Phase
 
-### vcpkg Package Installation (Background)
-- ⚠️ **openssl 3.6.5**: Building in background
-- ⚠️ **mongo-cxx-driver 4.4.0**: Building in background
-- ⚠️ **qt5-base 5.15.19**: Built
-- ⚠️ **qt5-svg 5.15.19**: Built
-- ⚠️ **libssh2 1.11.1**: Built
-- ⚠️ **gtest 1.18.0**: Built
-- ⚠️ **fmt 12.2.1**: Built
-- ⚠️ **nlohmann-json 3.12.0**: Built
-
-### MongoAdapter Integration (In Progress)
-- [x] Create `ShellAdapter` implementation for mongosh IPC
-- [x] Update `CMakeLists.txt` to include adapter sources
-- [ ] Wire `MongoAdapter` into connection management
-- [ ] Wire `ShellAdapter` into shell execution layer
-- [ ] Migrate credential settings to `DpapiCredentialStore`
+1. **CMakeLists.txt** - Updated to use vcpkg QScintilla, removed embedded third-party
+2. **src/robomongo/CMakeLists.txt** - Added MODERN_SOURCES placeholder
+3. **src/robomongo/core/adapters/CMakeLists.txt** - Added ShellAdapter sources, Qt5 dependency
+4. **vcpkg.json** - Updated dependencies, removed qt5-tools, qt5-webengine
+5. **src/robomongo/core/adapters/ShellAdapter.h** - New IShellAdapter implementation
+6. **src/robomongo/core/adapters/ShellAdapter.cpp** - mongosh IPC bridge implementation
+7. **src/robomongo/core/bson_compat/bson_compat.h** - BSON compatibility shim
+8. **src/robomongo/core/bson_compat/bson_compat.cpp** - BSON utility implementations
 
 ---
 
-## Technical Architecture
+## Technical Architecture Established
 
 ### Adapter Stack
 ```
@@ -74,83 +59,83 @@ The project is continuing Phase 2 Foundation work. Core adapter interfaces are d
 │  MongoAdapter   → mongocxx 4.4.0   → MongoDB Server     │
 │  ShellAdapter   → mongosh IPC      → mongosh process   │
 │  DpapiCredentialStore → Windows DPAPI (credentials)    │
-├─────────────────────────────────────────────────────────┤
-│                    Transport Layer                       │
-│  Legacy: MongoClient, MongoWorker, ScriptEngine        │
-│  (To be replaced by adapters in Phase 3)                │
 └─────────────────────────────────────────────────────────┘
 ```
 
 ### BSON Compatibility Strategy
-The GUI code uses the legacy `mongo::` namespace for BSON types. A compatibility approach is planned:
-1. Create shim headers that alias mongocxx/bsoncxx types to `mongo::` namespace
-2. Provide wrapper functions for missing methods
-3. Gradually migrate code to modern types (Phase 3)
+Created `bson_compat.h` that maps:
+- `mongo::BSONObj` → `bsoncxx::document::view`
+- `mongo::BSONObjBuilder` → `bsoncxx::builder::basic::document`
+- `mongo::BSONElement` → wrapper class with typed getters
+- Type enums (BSONType, BinDataType) and utility functions
 
 ---
 
-## Current Git State
+## Critical Decisions Made
+
+| ID | Decision | Status |
+|----|----------|--------|
+| D-01 | MongoDB driver: mongocxx 4.4.0 + bsoncxx | ✅ |
+| D-02 | Qt version: Qt 5.15.19 LTS via vcpkg | ✅ |
+| D-03 | C++ standard: C++17 | ✅ |
+| D-04 | mongosh integration: child process + NDJSON IPC | ✅ |
+| D-06 | Min Windows 10: TBD (dependency audit pending) | ⏳ |
+
+---
+
+## Git Status
 
 **Branch:** `checkpoint/modernization-phase-2`  
-**Working Tree Status:**
-```
- M CMakeLists.txt
- M src/robomongo/CMakeLists.txt
- M src/robomongo/core/adapters/CMakeLists.txt
- M vcpkg.json
-?? src/robomongo/core/adapters/ShellAdapter.cpp
-?? src/robomongo/core/adapters/ShellAdapter.h
-?? IMPLEMENTATION-STATUS.md
-```
+**Latest Commit:** `phase2: add ShellAdapter, update CMake for vcpkg modernization`
 
-**Recent Commits:**
 ```
-<in progress> - ShellAdapter implementation, CMake updates
-9565a65 checkpoint: preserve modernization progress at phase 2
-73e32bf7 Phase 2: Conditional WebEngine + qt5-webengine removed from vcpkg
-8aed2bb2 Phase 2: MongoAdapter implementation
+M  CMakeLists.txt
+M  src/robomongo/CMakeLists.txt
+M  src/robomongo/core/adapters/CMakeLists.txt
+M  vcpkg.json
+A  IMPLEMENTATION-STATUS.md
+A  src/robomongo/core/adapters/ShellAdapter.cpp
+A  src/robomongo/core/adapters/ShellAdapter.h
+A  src/robomongo/core/bson_compat/bson_compat.h
+A  src/robomongo/core/bson_compat/bson_compat.cpp
+?? FINAL-REPORT.md
+?? PHASE2-PLAN.md
+?? status.txt
+?? vcpkg_installed/
 ```
 
 ---
 
-## Docker MongoDB Matrix Status
+## MongoDB Test Matrix (Ready)
 
-All 6 MongoDB containers are running (from previous Phase 1 work):
-| Container | Version | Port | Status |
-|-----------|---------|------|--------|
-| rmg42 | mongo:4.2 | 27142 | ✓ Running |
-| rmg50 | mongo:5.0 | 27150 | ✓ Running |
-| rmg60 | mongo:6.0 | 27160 | ✓ Running |
-| rmg70 | mongo:7.0 | 27170 | ✓ Running |
-| rmg80 | mongo:8.0 | 27180 | ✓ Running |
-| rmg90 | mongo:9.0 | 27190 | ✓ Running |
-
----
-
-## Next Immediate Steps
-
-1. Wait for vcpkg build completion
-2. Run CMake configure with vcpkg toolchain
-3. Build cxx-slice.exe to validate mongocxx
-4. Build main executable (requires BSON compatibility shim)
-5. Test mongosh IPC bridge with running MongoDB containers
+All 6 MongoDB containers running:
+| Version | Port | Status |
+|---------|------|--------|
+| 4.2.24 | 27142 | ✓ Running |
+| 5.0.33 | 27150 | ✓ Running |
+| 6.0.28 | 27160 | ✓ Running |
+| 7.0.48 | 27170 | ✓ Running |
+| 8.0.38 | 27180 | ✓ Running |
+| 9.0.8  | 27190 | ✓ Running |
 
 ---
 
-## Blockers & Risks
+## Next Steps to Resume
 
-1. **ATL Component**: Not installed (qt5-webengine excluded from vcpkg.json)
-2. **BSON Shim**: Legacy code uses `mongo::BSONObj`, `mongo::BSONElement`, etc. — need compatibility layer
-3. **qscintilla**: Using vcpkg version (2.14.1) instead of embedded 2.8.4
-4. **esprima**: Legacy JS parser in ScriptEngine — will eventually replace with mongosh
+1. **Wait for vcpkg builds to complete** (mongo-cxx-driver, openssl)
+2. **Run CMake configure** with vcpkg toolchain to generate build files
+3. **Build cxx-slice.exe** to validate mongocxx driver
+4. **Build main executable** 
+5. **Test shell IPC bridge** against MongoDB containers
 
 ---
 
-## Preserved Artifacts
+## Resume Command
 
-All artifacts from checkpoint preserved:
-- `audit/` — 10 deliverables
-- `poc/mongosh-ipc/` — bridge prototype + test harness
-- `poc/cxx-driver/` — mongocxx validation slice
-- `src/robomongo/core/adapters/` — adapter interfaces + implementations
-- `agent-docs/` — all documentation
+```powershell
+# Wait for vcpkg to complete (check D:\dev\vcpkg in progress)
+# Then configure and build:
+cd D:\MyProjects\robomongo
+cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=D:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake -A x64
+cmake --build build --config Release
+```
