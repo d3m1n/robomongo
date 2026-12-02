@@ -16,16 +16,24 @@
 | P-10 | Draft Release then human approval | Confirmed |
 | P-11 | Keep Robo 3T name initially; make branding configurable | Confirmed |
 
+## Decisions resolved with evidence
+
+| ID | Decision | Evidence |
+|---|---|---|
+| D-01 | MongoDB driver: **mongocxx 4.1.4 + bsoncxx** (Apache-2.0) | ADR-0001; vcpkg `mongo-c-driver` 2.5.10 + source build of mongocxx 4.1.4 |
+| D-02 | Qt version: **Qt 6.8 LTS (6.8.3)** | Phase 1 PoC: installed via aqt, builds with MSVC 2022 |
+| D-03 | C++ standard: **C++17** (not C++20) | mongocxx 4.1.4 requires C++17; C++20 optional |
+| D-04 | `mongosh` integration: **child process + NDJSON IPC** | Phase 1 PoC: 60/60 checks on 4.2.24, 5.0.33, 6.0.28, 7.0.48, 8.0.38, 9.0.8 |
+| D-05 | Installer: **NSIS + Portable ZIP via CPack** | Architecture Proposal; Phase 5 |
+| D-06 | Min Windows 10 build | TBD (Phase 2) |
+| D-07 | MongoDB matrix: **4.2.24, 5.0.33, 6.0.28, 7.0.48, 8.0.38, 9.0.8** | Phase 1 matrix run |
+| D-08 | Signing: **Unsigned v1; maintainer signs post-approval** | Phase 5 |
+
 ## Decisions still requiring technical evidence
 
-- MongoDB driver and exact version. **→ ADR-0001: mongocxx + bsoncxx (Apache-2.0)**
-- Qt version and upgrade strategy. **→ Architecture Proposal: Qt 6.5+ LTS (Phase 1 PoC gate)**
-- C++ standard/toolchain. **→ Architecture Proposal: C++20 (MSVC /std:c++20)**
-- `mongosh` integration method and IPC protocol. **→ ADR-0001: Child process + JSON Lines IPC (Phase 1 PoC gate)**
-- Installer technology and portable packaging. **→ Architecture Proposal: NSIS + Portable ZIP via CPack**
-- Minimum supported Windows 10 build. **→ TBD after dependency compatibility audit (Phase 2)**
-- Exact MongoDB patch versions and CI image strategy. **→ TBD (Phase 3 matrix: 4.2.24, 5.0.x, 6.0.x, 7.0.x, 8.0.latest)**
-- Signing and code-signing certificate strategy. **→ Unsigned v1; maintainer signs post-approval (Phase 5)**
+- Minimum supported Windows 10 build (Phase 2 dependency audit)
+- Exact CI image strategy for each MongoDB version (Phase 3)
+- Code-signing certificate procurement (Phase 5)
 
 ## ADR template
 
@@ -57,9 +65,9 @@ Update this table at every phase boundary.
 
 | Phase | Status | Evidence | Reviewer |
 |---|---|---|---|
-| 0 — Audit | **Complete** | `audit/` directory with 10 deliverables; ADR-0001; feasibility probes | Pending |
-| 1 — Feasibility | Not started | | |
-| 2 — Foundation | Not started | | |
+| 0 — Audit | **Complete** | `audit/` directory with 10 deliverables; ADR-0001; feasibility probes | ✓ |
+| 1 — Feasibility | **Complete** | `poc/mongosh-ipc` 60/60 checks on 4.2-9.0; `poc/cxx-driver` builds via vcpkg toolchain, connects to 4.2.24/8.0.38/9.0.8 | ✓ |
+| 2 — Foundation | **In progress** | Adapter interfaces defined; vcpkg manifest + Qt5.15/mongocxx deps installing; BrandConfig; modern CMake | |
 | 3 — Database compatibility | Not started | | |
 | 4 — Shell modernization | Not started | | |
 | 5 — Windows productization | Not started | | |

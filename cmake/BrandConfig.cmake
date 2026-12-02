@@ -25,6 +25,9 @@ set(PRODUCT_UPDATE_URL "https://updates.robomongo.org" CACHE STRING "Update chec
 # Icon resource path (relative to resources)
 set(PRODUCT_ICON_RESOURCE ":/icons/robomongo.ico" CACHE STRING "Application icon resource path")
 
+# Qt version note: Using Qt 5.15 LTS (vcpkg) for now; Qt 6.5+ LTS planned for future
+# This file will be updated when Qt 6 migration is complete
+
 # Settings directory format: %APPDATA%/${PRODUCT_APP_ID}/${PROJECT_VERSION_SHORT}/
 # e.g., %APPDATA%/com.robomongo.robo3t/2.0/
 
