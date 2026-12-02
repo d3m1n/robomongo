@@ -175,19 +175,22 @@ set(SOURCES
 # ============================================================================
 add_executable(${PRODUCT_EXECUTABLE_NAME} MACOSX_BUNDLE WIN32 app/main.cpp ${SOURCES})
 
-# Qt6 modules (replaces Qt5)
-set(WebEngineWidgets Qt6::WebEngineWidgets)
-if(SYSTEM_LINUX)
-    set(WebEngineWidgets)  # Disable WebEngine on Linux for now
+# Qt5 modules (5.15 LTS via vcpkg)
+# QtWebEngine is optional - only available if ATL is installed
+if (TARGET Qt5::WebEngineWidgets)
+    set(HAVE_WEBENGINE 1)
+    set(WebEngineWidgets Qt5::WebEngineWidgets)
+else()
+    set(HAVE_WEBENGINE 0)
+    set(WebEngineWidgets)
+endif()
+
+if (HAVE_WEBENGINE)
+    target_compile_definitions(${PRODUCT_EXECUTABLE_NAME} PRIVATE HAVE_WEBENGINE=1)
 endif()
 
 target_link_libraries(${PRODUCT_EXECUTABLE_NAME}
     PRIVATE
-        Qt6::Widgets
-        Qt6::Network
-        Qt6::Xml
-        Qt6::Svg
-        ${WebEngineWidgets}
         robomongo_adapters          # Modern adapters library
         robomongo_ssh               # SSH tunnel (legacy, to be replaced)
         mongocxx::mongocxx_shared   # Modern MongoDB driver
@@ -215,7 +218,7 @@ if(SYSTEM_WINDOWS)
         LINK_FLAGS_DEBUG "/SUBSYSTEM:CONSOLE"
     )
 
-    target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE Qt6::WinMain)
+    target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE Qt5::WinMain)
 
 elseif(APPLE)
     string(TIMESTAMP CURRENT_YEAR "%Y")
@@ -255,7 +258,7 @@ target_compile_definitions(${PRODUCT_EXECUTABLE_NAME} PRIVATE
     PROJECT_VERSION_SHORT="${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
     BUILD_NUMBER="${BUILD_NUMBER}"
     PROJECT_NAME_LOWERCASE="robo3t"
-    PROJECT_QT_VERSION="${Qt6Core_VERSION}"
+    PROJECT_QT_VERSION="${Qt5Core_VERSION}"
     MONGODB_VERSION="4.2+"  # Minimum supported
     OPENSSL_VERSION="${OPENSSL_VERSION}"
     LIBSSH2_VERSION="${LIBSSH2_VERSION}"
@@ -277,7 +280,7 @@ if(SYSTEM_WINDOWS)
         COMPILE_FLAGS "/wd4477 /wd4291 /wd4251 /wd4275 /wd4800"
         LINK_FLAGS_DEBUG "/SUBSYSTEM:CONSOLE"
     )
-    target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE Qt6::WinMain)
+    target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE Qt5::WinMain)
     target_sources(${PRODUCT_EXECUTABLE_NAME} PRIVATE "${CMAKE_BINARY_DIR}/winres.rc")
 endif()
 
@@ -315,10 +318,10 @@ target_include_directories(${PRODUCT_EXECUTABLE_NAME} PRIVATE
 # Link libraries
 # ============================================================================
 target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE
-    Qt6::Widgets
-    Qt6::Network
-    Qt6::Xml
-    Qt6::Svg
+    Qt5::Widgets
+    Qt5::Network
+    Qt5::Xml
+    Qt5::Svg
     ${WebEngineWidgets}
     robomongo_adapters
     robomongo_ssh
@@ -334,7 +337,7 @@ target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE
 
 # Windows-specific
 if(SYSTEM_WINDOWS)
-    target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE Qt6::WinMain)
+    target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE Qt5::WinMain)
     target_sources(${PRODUCT_EXECUTABLE_NAME} PRIVATE "${CMAKE_BINARY_DIR}/winres.rc")
     set_target_properties(${PRODUCT_EXECUTABLE_NAME} PROPERTIES
         OUTPUT_NAME "${PRODUCT_EXECUTABLE_NAME}"

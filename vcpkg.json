@@ -4,7 +4,6 @@
   "description": "Modernized Robo 3T fork with mongocxx + mongosh",
   "dependencies": [
     { "name": "qt5-base", "version>=": "5.15.14" },
-    { "name": "qt5-webengine", "version>=": "5.15.14" },
     { "name": "qt5-tools", "version>=": "5.15.14" },
     { "name": "qt5-svg", "version>=": "5.15.14" },
     "mongocxx",
@@ -16,7 +15,6 @@
   ],
   "overrides": [
     { "name": "qt5-base", "version": "5.15.14" },
-    { "name": "qt5-webengine", "version": "5.15.14" },
     { "name": "qt5-tools", "version": "5.15.14" },
     { "name": "mongo-c-driver", "version": "2.5.10" },
     { "name": "openssl", "version": "3.6.5" },

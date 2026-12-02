@@ -1,6 +1,6 @@
 #pragma once
 
-#ifndef __linux__  // ---------------------- Windows, macOS impl. --------------------------// 
+#if defined(HAVE_WEBENGINE) && !defined(__linux__)  // ---------------------- Windows, macOS impl. --------------------------// 
 
 #include <QWidget>
 #include <QWebEnginePage>
@@ -33,7 +33,6 @@ namespace Robomongo
         bool acceptNavigationRequest(
             QUrl const& url, NavigationType type, bool /*isMainFrame*/) override;
     };
-}
 
 #else   // -------------------------------- Linux impl. ------------------------------------// 
 
@@ -84,7 +83,7 @@ namespace Robomongo
         QVBoxLayout* _blogLinksLay;
         QLabel* _whatsNewHeader;
         QLabel* _whatsNewText;
-        QPushButton* _clearButton;
+        QPushButton* _clearButton = nullptr;
         QScrollArea* _parent;
         QPixmap _image;
 
@@ -93,6 +92,6 @@ namespace Robomongo
         QUrl _rss_URL;
     };
 
-}
+} // namespace Robomongo
 
 #endif // -------------------------------- end of Linux ------------------------------------// 
