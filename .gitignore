@@ -98,3 +98,10 @@ Desktop.ini
 $RECYCLE.BIN/
 .vscode/settings.json
 .vs/
+
+poc/mongosh-ipc/results-*.json
+build/
+out/
+*.log
+aqtinstall.log
+
