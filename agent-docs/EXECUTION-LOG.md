@@ -167,3 +167,15 @@ $lines | mongosh --quiet --file bridge_probe3.js "mongodb://127.0.0.1:27142/test
 ## Phase 7 — Public Release (Not Started)
 
 *To be updated after Phase 7 completion.*
+---
+
+## Tooling fix (2026-12-03) - opencode2-autocontinue plugin
+
+| Item | Detail |
+|------|--------|
+| Symptom | Auto-continue stopped working; plugin registered twice in the project |
+| Evidence | `opencode api get "/api/plugin?location[directory]=D:/MyProjects/robomongo"` returned two `opencode2-autocontinue` entries: one `active` (auto-discovered from `.opencode/plugins/`) and one `{"status":"failed","error":"Duplicate plugin ID: opencode2-autocontinue"}` |
+| Root cause | OpenCode auto-discovers immediate package directories under `.opencode/plugins/`. The `plugins` entry in `opencode.json` (commit 0cebe09c) loaded the same directory a second time; the duplicate carried the `options` block, so its settings were dropped. Plugin IDs must be unique per location. |
+| Fix | Removed the `plugins` entry from `opencode.json` (kept only `$schema`); the single auto-discovered instance now reads settings from `.opencode/opencode2-autocontinue.json` |
+| Validation | Same API call: 105 plugins, one `opencode2-autocontinue` (`source=local`, `status=active`), zero entries with `status != active`, zero `Duplicate plugin ID` matches |
+| Docs | Plugin README: registration section now states the two loading paths are mutually exclusive and documents the duplicate-ID failure and the verification command |
