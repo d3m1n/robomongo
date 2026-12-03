@@ -150,7 +150,6 @@ set(LEGACY_SOURCES
     core/domain/MongoShell.cpp
     shell/bson/json.cpp
     shell/db/ptimeutil.cpp
-    shell/shell/dbshell.cpp
     utils/SimpleCrypt.cpp
     utils/RoboCrypt.cpp
     gui/dialogs/SSHTunnelTab.cpp

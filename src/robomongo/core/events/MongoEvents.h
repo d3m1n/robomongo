@@ -15,6 +15,7 @@
 #include "robomongo/core/Event.h"
 #include "robomongo/core/Enums.h"
 #include "robomongo/core/mongodb/ReplicaSet.h"
+#include "mongo/logger/log_severity.h"
 
 namespace Robomongo
 {

@@ -1,5 +1,7 @@
 #pragma once
 // transport_layer compatibility shim
+#include "mongo/base/status.h"
+
 namespace mongo {
 namespace transport {
 
@@ -10,8 +12,8 @@ public:
         enum Mode { kEgress } mode = kEgress;
     };
     TransportLayerASIO(Options, void*) {}
-    bool setup() { return true; }
-    bool start() { return true; }
+    mongo::Status setup() { return mongo::Status::OK(); }
+    mongo::Status start() { return mongo::Status::OK(); }
 };
 
 }  // namespace transport

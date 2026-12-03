@@ -2,6 +2,8 @@
 
 #include <QThread>
 #include <QElapsedTimer>
+#include <sstream>
+#include <stdexcept>
 
 #include "robomongo/core/utils/QtUtils.h"
 #include "robomongo/core/utils/Logger.h"

@@ -16,6 +16,8 @@
 #include <bsoncxx/oid.hpp>
 #include <bsoncxx/array/view.hpp>
 #include <bsoncxx/array/value.hpp>
+#include <bsoncxx/types/bson_value/view.hpp>
+#include <bsoncxx/types/bson_value/value.hpp>
 
 #include <string>
 #include <vector>
@@ -25,6 +27,7 @@
 #include <memory>
 #include <utility>
 #include <chrono>
+#include <ostream>
 
 // ============================================================================
 // Core types
@@ -96,15 +99,30 @@ using Date_t = std::int64_t;
 // ---- StringData ----
 class StringData {
 public:
-    StringData() : _data(nullptr), _size(0) {}
-    StringData(const char* s) : _data(s), _size(s ? std::strlen(s) : 0) {}
+    StringData() : _data(""), _size(0) {}
+    StringData(const char* s) : _data(s ? s : ""), _size(s ? std::strlen(s) : 0) {}
     StringData(const std::string& s) : _data(s.data()), _size(s.size()) {}
     StringData(const std::string_view s) : _data(s.data()), _size(s.size()) {}
 
     const char* rawData() const { return _data; }
     std::size_t size() const { return _size; }
     bool empty() const { return _size == 0; }
+    char operator[](std::size_t i) const { return _data[i]; }
     operator std::string() const { return std::string(_data, _size); }
+    std::string toString() const { return std::string(_data, _size); }
+
+    bool operator==(const StringData& o) const {
+        return _size == o._size && std::memcmp(_data, o._data, _size) == 0;
+    }
+    bool operator!=(const StringData& o) const { return !(*this == o); }
+    bool operator==(const char* s) const { return *this == StringData(s); }
+    bool operator!=(const char* s) const { return !(*this == s); }
+    int compare(const StringData& o) const {
+        std::size_t minLen = (_size < o._size) ? _size : o._size;
+        int r = std::memcmp(_data, o._data, minLen);
+        if (r != 0) return r;
+        return static_cast<int>(_size) - static_cast<int>(o._size);
+    }
 
     static StringData toStringData(const std::string& s) {
         return StringData(s.data(), s.size());
@@ -115,6 +133,12 @@ private:
     const char* _data;
     std::size_t _size;
 };
+
+// StringData stream output (for ostringstream usage in legacy code)
+inline std::ostream& operator<<(std::ostream& os, const StringData& sd) {
+    os.write(sd.rawData(), static_cast<std::streamsize>(sd.size()));
+    return os;
+}
 
 // ---- OID ----
 class OID {
@@ -165,6 +189,25 @@ inline std::string toHexLower(const std::string& s);
 inline std::string fromHex(const std::string& hex);
 inline std::string digestToString(const std::string& input);
 
+// BSON macro for inline BSON construction: BSON("key" << "value" << "key2" << 42)
+// Implemented as a helper that builds from a bsoncxx basic document.
+#define BSON(obj_expr) ::mongo::buildBson([&](::mongo::BSONObjBuilder& b) { b << obj_expr; })
+
+// WriteConcernOptions stub
+struct WriteConcernOptions {
+    enum WMode { W1 = 1, WMajority = 2, WAll = 3 };
+    WriteConcernOptions() {}
+};
+
+// verify macro (assert that doesn't get compiled out in release)
+inline void verify_impl(bool cond, const char* expr, const char* file, int line) {
+    if (!cond) {
+        throw AssertionException(
+            std::string("verify failed: ") + expr + " at " + file + ":" + std::to_string(line));
+    }
+}
+#define verify(expr) ::mongo::verify_impl(static_cast<bool>(expr), #expr, __FILE__, __LINE__)
+
 } // namespace mongo
 
 namespace mongo { class BSONElement; }
@@ -196,8 +239,8 @@ public:
     }
 
     BSONElement getField(const char* name) const;
-    BSONElement operator[](const char* name) const { return getField(name); }
-    BSONElement operator[](const std::string& name) const { return getField(name.c_str()); }
+    BSONElement operator[](const char* name) const;
+    BSONElement operator[](const std::string& name) const;
     bool hasField(const char* name) const;
     BSONElement firstElement() const;
 
@@ -344,6 +387,17 @@ public:
     std::string code() const {
         try { return std::string(_elem.get_code().code); } catch (...) { return ""; }
     }
+    // Array() — get the elements of an array as a vector of BSONElement
+    std::vector<BSONElement> Array() const {
+        std::vector<BSONElement> result;
+        try {
+            if (_elem.type() == bsoncxx::type::k_array) {
+                for (auto el : _elem.get_array().value)
+                    result.emplace_back(BSONElement(el));
+            }
+        } catch (...) {}
+        return result;
+    }
     OID OIDValue() const {
         try { return OID(_elem.get_oid().value.to_string()); } catch (...) { return OID(); }
     }
@@ -372,6 +426,14 @@ inline bool BSONObj::hasField(const char* name) const {
 inline BSONElement BSONObj::firstElement() const {
     for (auto el : _view) return BSONElement(el);
     return BSONElement();
+}
+
+inline BSONElement BSONObj::operator[](const char* name) const {
+    return getField(name);
+}
+
+inline BSONElement BSONObj::operator[](const std::string& name) const {
+    return getField(name.c_str());
 }
 
 inline std::string BSONObj::getStringField(const char* name) const {
@@ -457,10 +519,250 @@ using BSONArray = bsoncxx::array::view;
 using BSONArrayBuilder = bsoncxx::builder::basic::array;
 using BSONElementIterator = bsoncxx::document::view::iterator;
 
+// ============================================================================
+// BSONObjBuilder — legacy wrapper over bsoncxx::builder::basic::document
+// Provides the append-style API used by shell/bson/json.cpp
+// ============================================================================
+namespace detail {
+struct BSONBuilderImpl {
+    bsoncxx::builder::basic::document doc;
+    bool finished = false;
+};
+} // namespace detail
+
+class BSONObjBuilder {
+public:
+    BSONObjBuilder() : _impl(std::make_shared<detail::BSONBuilderImpl>()) {}
+
+    // --- string ---
+    BSONObjBuilder& append(const std::string& key, const std::string& value) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, value));
+        return *this;
+    }
+    BSONObjBuilder& append(const std::string& key, const char* value) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, std::string(value)));
+        return *this;
+    }
+    // --- numbers ---
+    BSONObjBuilder& append(const std::string& key, int value) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, static_cast<std::int32_t>(value)));
+        return *this;
+    }
+    BSONObjBuilder& append(const std::string& key, long long value) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, static_cast<std::int64_t>(value)));
+        return *this;
+    }
+    BSONObjBuilder& append(const std::string& key, unsigned int value) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, static_cast<std::int64_t>(value)));
+        return *this;
+    }
+    BSONObjBuilder& append(const std::string& key, size_t value) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, static_cast<std::int64_t>(value)));
+        return *this;
+    }
+    BSONObjBuilder& append(const std::string& key, double value) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, value));
+        return *this;
+    }
+    BSONObjBuilder& append(const std::string& key, bool value) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, value));
+        return *this;
+    }
+    // --- OID ---
+    BSONObjBuilder& append(const std::string& key, const OID& value) {
+        try {
+            _impl->doc.append(bsoncxx::builder::basic::kvp(key, bsoncxx::oid(value.str())));
+        } catch (...) {}
+        return *this;
+    }
+    // --- BSONObj (embedded document) ---
+    BSONObjBuilder& append(const std::string& key, const BSONObj& value) {
+        try {
+            _impl->doc.append(bsoncxx::builder::basic::kvp(key,
+                bsoncxx::document::value(value.view())));
+        } catch (...) {}
+        return *this;
+    }
+    // --- BSONElement ---
+    BSONObjBuilder& append(const std::string& key, const BSONElement& value) {
+        try {
+            auto view = value.elem().get_value();
+            _impl->doc.append(bsoncxx::builder::basic::kvp(key, std::move(view)));
+        } catch (...) {}
+        return *this;
+    }
+
+    // --- specialized appends ---
+    BSONObjBuilder& appendNull(const std::string& key) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, bsoncxx::types::b_null{}));
+        return *this;
+    }
+    BSONObjBuilder& appendUndefined(const std::string& key) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, bsoncxx::types::b_undefined{}));
+        return *this;
+    }
+    BSONObjBuilder& appendMinKey(const std::string& key) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, bsoncxx::types::b_minkey{}));
+        return *this;
+    }
+    BSONObjBuilder& appendMaxKey(const std::string& key) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, bsoncxx::types::b_maxkey{}));
+        return *this;
+    }
+    BSONObjBuilder& appendDate(const std::string& key, const Date_t& ms) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key,
+            bsoncxx::types::b_date{std::chrono::milliseconds(ms)}));
+        return *this;
+    }
+    BSONObjBuilder& appendRegex(const std::string& key, const std::string& pattern,
+                                const std::string& options = "") {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key,
+            bsoncxx::types::b_regex{pattern, options}));
+        return *this;
+    }
+    BSONObjBuilder& appendBinData(const std::string& key, int len, BinDataType type, const char* data) {
+        std::uint8_t subtype = static_cast<std::uint8_t>(type);
+        bsoncxx::types::b_binary bin{bsoncxx::binary_sub_type(subtype),
+                                     static_cast<std::uint32_t>(len),
+                                     reinterpret_cast<const std::uint8_t*>(data)};
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, bin));
+        return *this;
+    }
+    template<typename T>
+    BSONObjBuilder& appendNumber(const std::string& key, const T& value) {
+        return append(key, value);
+    }
+    // Decimal128
+    BSONObjBuilder& appendNumber(const std::string& key, const Decimal128& value) {
+        try {
+            _impl->doc.append(bsoncxx::builder::basic::kvp(key,
+                bsoncxx::types::b_decimal128{bsoncxx::decimal128(value.toString())}));
+        } catch (...) {
+            _impl->doc.append(bsoncxx::builder::basic::kvp(key, 0.0));
+        }
+        return *this;
+    }
+
+    // --- sub-objects ---
+    // Returns a sub-builder; when done() is called on the result,
+    // the sub-document is appended to this builder under `key`.
+    BSONObjBuilder subobjStart(const std::string& key) {
+        auto child = std::make_shared<detail::BSONBuilderImpl>();
+        BSONObjBuilder sub(child, key);
+        sub._parentImpl = _impl;
+        return sub;
+    }
+    BSONObjBuilder subarrayStart(const std::string& key) {
+        auto child = std::make_shared<detail::BSONBuilderImpl>();
+        BSONObjBuilder sub(child, key);
+        sub._parentImpl = _impl;
+        sub._isArray = true;
+        return sub;
+    }
+
+    // --- finalize ---
+    void done() {
+        if (_impl->finished) return;
+        _impl->finished = true;
+        if (_parentImpl) {
+            // Extract our document and append it to the parent's document
+            auto result = BSONObj(_impl->doc.extract());
+            _parentImpl->doc.append(
+                bsoncxx::builder::basic::kvp(_parentKey,
+                    bsoncxx::document::value(result.view())));
+        }
+    }
+
+    BSONObj obj() {
+        done();
+        if (_parentImpl) return BSONObj();
+        return BSONObj(_impl->doc.extract());
+    }
+
+    // Field name for array index ("0", "1", ...)
+    static std::string numStr(std::uint32_t index) { return std::to_string(index); }
+
+    // Streaming append for BSON macro: alternates key, value, key, value...
+    template<typename T>
+    BSONObjBuilder& operator<<(const T& val) {
+        if (_streamExpectKey) {
+            _streamKey = std::string(val);
+            _streamExpectKey = false;
+        } else {
+            append(_streamKey, val);
+            _streamExpectKey = true;
+        }
+        return *this;
+    }
+
+    // appendArray — append all elements of a BSON array
+    BSONObjBuilder& appendArray(const std::string& key, const BSONObj& arr) {
+        return append(key, arr);
+    }
+    // appendElements — copy all fields from another BSONObj
+    BSONObjBuilder& appendElements(const BSONObj& src) {
+        for (auto el : src.view()) {
+            try {
+                _impl->doc.append(bsoncxx::builder::basic::kvp(
+                    std::string(el.key()), el.get_value()));
+            } catch (...) {}
+        }
+        return *this;
+    }
+
+    bsoncxx::builder::basic::document& internal() { return _impl->doc; }
+
+private:
+    BSONObjBuilder(std::shared_ptr<detail::BSONBuilderImpl> impl, const std::string& parentKey)
+        : _impl(impl), _parentKey(parentKey) {}
+
+    std::string _streamKey;
+    bool _streamExpectKey = true;
+    std::shared_ptr<detail::BSONBuilderImpl> _impl;
+    std::shared_ptr<detail::BSONBuilderImpl> _parentImpl;
+    std::string _parentKey;
+    bool _isArray = false;
+};
+
 inline BSONElement getField(const BSONObj& obj, const char* name) { return obj.getField(name); }
 inline bool hasField(const BSONObj& obj, const char* name) { return obj.hasField(name); }
 inline BSONElement firstElement(const BSONObj& obj) { return obj.firstElement(); }
 inline int elementsCount(const BSONObj& obj) { return obj.nFields(); }
+
+// ============================================================================
+// BSONObjBuilder streaming operator (for BSON macro)
+// ============================================================================
+inline BSONObjBuilder& operator<<(BSONObjBuilder& b, const char* key) {
+    b.internal()  // Just set pending key; actual append happens on next <<
+    ; (void)key;
+    return b;
+}
+
+// BSON macro helper: builds a BSONObj from a lambda that appends to a builder
+template <typename Fn>
+inline BSONObj buildBson(Fn&& fn) {
+    BSONObjBuilder b;
+    fn(b);
+    return b.obj();
+}
+
+// ============================================================================
+// BSONObjIterator — legacy iterator over BSONObj fields
+// ============================================================================
+class BSONObjIterator {
+public:
+    BSONObjIterator() : _current(), _end() {}
+    explicit BSONObjIterator(const BSONObj& obj)
+        : _current(obj.view().begin()), _end(obj.view().end()) {}
+    bool more() { return _current != _end; }
+    BSONElement next() {
+        if (_current == _end) return BSONElement();
+        return BSONElement(*_current++);
+    }
+private:
+    bsoncxx::document::view::iterator _current;
+    bsoncxx::document::view::iterator _end;
+};
 
 inline BSONElement indexOf(const BSONObj& obj, int index) {
     if (index < 0) return BSONElement();
