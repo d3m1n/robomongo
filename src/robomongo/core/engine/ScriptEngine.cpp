@@ -7,6 +7,7 @@
 #include <QTextStream>
 #include <QFile>
 #include <QElapsedTimer>
+#include <sstream>
 
 // v0.9
 //#include <third_party/js-1.7/jsapi.h>
@@ -51,7 +52,7 @@ namespace
 }
 
 namespace mongo {
-    extern bool isShell;
+    // extern bool isShell;  // Defined in engine.h as inline bool isShell()
     void logProcessDetailsForLogRotate() {}
 }
 
@@ -207,11 +208,11 @@ namespace Robomongo
         use(dbName);
 
         for (auto const& statement : statements) {
-            // clear global objects
-            __objects.clear();
-            __type = "";
-            __finished = false;
-            __logs.str("");
+            // clear global objects (legacy JS engine — disabled, mongosh used in Phase 3)
+            // __objects.clear();
+            // __type = "";
+            // __finished = false;
+            // __logs.str("");
 
             if (true /* ! wascmd */) {
                 try {
@@ -230,14 +231,17 @@ namespace Robomongo
                     if (elapsed > _timeoutSec * 1000)
                         timeoutReached = true;
 
-                    std::string logs = __logs.str();
-                    std::string answer = logs.c_str();
-                    std::string type = __type.c_str();
+                    // std::string logs = __logs.str();
+                    // std::string answer = logs.c_str();
+                    // std::string type = __type.c_str();
+                    std::string answer = "";  // stub
+                    std::string type = "shell";  // stub
 
                     if (failed && !timeoutReached)
                         return MongoShellExecResult(true, answer);
 
-                    std::vector<MongoDocumentPtr> docs = MongoDocument::fromBsonObj(__objects);
+                    // std::vector<MongoDocumentPtr> docs = MongoDocument::fromBsonObj(__objects);
+                    std::vector<MongoDocumentPtr> docs;  // stub
 
                     if (!answer.empty() || docs.size() > 0)
                         results.push_back(
@@ -266,17 +270,17 @@ namespace Robomongo
     {
         QMutexLocker lock(&_mutex);
 
-        if (!dbName.empty()) {
-            std::stringstream ss;
-
-            // Switch to database
-            ss << "shellHelper.use('" << dbName << "');" << std::endl;
-
-            // Always allow to read from slave
-            ss << "rs.slaveOk();" << std::endl;
-
-            _scope->exec(ss.str(), "(usedb)", false, true, false);
-        }
+        // if (!dbName.empty()) {
+        //     std::stringstream ss;
+        //
+        //     // Switch to database
+        //     ss << "shellHelper.use('" << dbName << "');\n";
+        //
+        //     // Always allow to read from slave
+        //     ss << "rs.slaveOk();\n";
+        //
+        //     _scope->exec(ss.str(), "(usedb)", false, true, false);
+        // }
     }
 
     void ScriptEngine::setBatchSize(int batchSize)
@@ -464,7 +468,7 @@ namespace Robomongo
 
         mongo::BSONObj const obj = _scope->getObject("__lastres__");
         if (obj.hasField("error")) {
-            outError = obj.getField("error");
+            outError = obj.getField("error").toString();
             return false;
         }
 

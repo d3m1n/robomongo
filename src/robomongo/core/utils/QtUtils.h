@@ -21,6 +21,10 @@ namespace Robomongo
         template<typename T>
         QString toQString(const T &value);
 
+        // Explicit specializations (defined in QtUtils.cpp)
+        template<> QString toQString<std::string>(const std::string &value);
+        template<> QString toQString<std::wstring>(const std::wstring &value);
+
         std::string toStdString(const QString &value);
 
         std::string toStdStringSafe(const QString &value);

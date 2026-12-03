@@ -37,7 +37,7 @@ namespace
         "<br>"
 
         "<b>Dependencies: <br></b>"
-        "Mongo-Shell " MongoDB_VERSION "<br>"
+        "Mongo-Shell " MONGODB_VERSION "<br>"
         "Qt " PROJECT_QT_VERSION "<br>"
         "OpenSSL " 	   OPENSSL_VERSION "<br>"
         "libssh2 " 	   LIBSSH2_VERSION "<br>"

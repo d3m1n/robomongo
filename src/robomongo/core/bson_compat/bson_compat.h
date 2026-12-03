@@ -28,6 +28,11 @@
 #include <utility>
 #include <chrono>
 #include <ostream>
+#include <set>
+#include "mongo/util/assert_util.h"
+
+// Forward declare BSONElement and BSONObj for BSONArrayBuilder
+namespace mongo { class BSONElement; class BSONObj; }
 
 // ============================================================================
 // Core types
@@ -210,7 +215,8 @@ inline void verify_impl(bool cond, const char* expr, const char* file, int line)
 
 } // namespace mongo
 
-namespace mongo { class BSONElement; }
+// Forward declare AssertionException for verify macro
+namespace mongo { class AssertionException; }
 
 // ============================================================================
 // BSONObj — legacy wrapper class over bsoncxx::document::view
@@ -227,7 +233,7 @@ public:
         : _owned(std::make_shared<bsoncxx::document::value>(std::move(v))),
           _view(_owned->view()) {}
 
-    explicit operator bool() const { return !_view.empty(); }
+    operator bool() const { return !_view.empty(); }
     bool isValid() const { return !_view.empty(); }
     bool isEmpty() const { return _view.empty(); }
     int nFields() const { return static_cast<int>(_view.length()); }
@@ -279,54 +285,57 @@ namespace mongo {
 class BSONElement {
 public:
     BSONElement() = default;
-    BSONElement(bsoncxx::document::element e) : _elem(e) {}
+    BSONElement(bsoncxx::document::element e)
+        : _value(e.get_value()), _key(std::string(e.key())) {}
+    BSONElement(bsoncxx::types::bson_value::view v, const std::string& key = "")
+        : _value(v), _key(key) {}
 
-    bsoncxx::type type() const { return _elem.type(); }
-    bool isNull() const { return !_elem || _elem.type() == bsoncxx::type::k_null; }
-    bool isABSONObj() const { return _elem.type() == bsoncxx::type::k_document; }
-    bool eoo() const { return !_elem; }
-    bool ok() const { return static_cast<bool>(_elem); }
+    bsoncxx::type type() const { return _value.type(); }
+    bool isNull() const { return _value.type() == bsoncxx::type::k_null; }
+    bool isABSONObj() const { return _value.type() == bsoncxx::type::k_document; }
+    bool eoo() const { return _value.type() == bsoncxx::type::k_minkey && _key.empty(); }
+    bool ok() const { return _value.type() != bsoncxx::type::k_minkey || !_key.empty(); }
 
-    std::string fieldName() const { return std::string(_elem.key()); }
-    std::string fieldNameString() const { return std::string(_elem.key()); }
+    std::string fieldName() const { return _key; }
+    std::string fieldNameString() const { return _key; }
 
     template<typename T>
     std::optional<T> getValue() const {
         try {
-            switch (_elem.type()) {
+            switch (_value.type()) {
                 case bsoncxx::type::k_int32:
-                    if constexpr (std::is_same_v<T, std::int32_t>) return _elem.get_int32().value;
-                    if constexpr (std::is_same_v<T, std::int64_t>) return static_cast<std::int64_t>(_elem.get_int32().value);
-                    if constexpr (std::is_same_v<T, double>)      return static_cast<double>(_elem.get_int32().value);
+                    if constexpr (std::is_same_v<T, std::int32_t>) return _value.get_int32().value;
+                    if constexpr (std::is_same_v<T, std::int64_t>) return static_cast<std::int64_t>(_value.get_int32().value);
+                    if constexpr (std::is_same_v<T, double>)      return static_cast<double>(_value.get_int32().value);
                     break;
                 case bsoncxx::type::k_int64:
-                    if constexpr (std::is_same_v<T, std::int64_t>) return _elem.get_int64().value;
-                    if constexpr (std::is_same_v<T, double>)       return static_cast<double>(_elem.get_int64().value);
+                    if constexpr (std::is_same_v<T, std::int64_t>) return _value.get_int64().value;
+                    if constexpr (std::is_same_v<T, double>)       return static_cast<double>(_value.get_int64().value);
                     break;
                 case bsoncxx::type::k_double:
-                    if constexpr (std::is_same_v<T, double>)       return _elem.get_double().value;
-                    if constexpr (std::is_same_v<T, std::int64_t>) return static_cast<std::int64_t>(_elem.get_double().value);
+                    if constexpr (std::is_same_v<T, double>)       return _value.get_double().value;
+                    if constexpr (std::is_same_v<T, std::int64_t>) return static_cast<std::int64_t>(_value.get_double().value);
                     break;
                 case bsoncxx::type::k_oid:
-                    if constexpr (std::is_same_v<T, std::string>)  return _elem.get_oid().value.to_string();
+                    if constexpr (std::is_same_v<T, std::string>)  return _value.get_oid().value.to_string();
                     break;
                 case bsoncxx::type::k_date:
-                    if constexpr (std::is_same_v<T, std::int64_t>) return _elem.get_date().value.count();
+                    if constexpr (std::is_same_v<T, std::int64_t>) return _value.get_date().value.count();
                     break;
                 case bsoncxx::type::k_decimal128:
-                    if constexpr (std::is_same_v<T, std::string>)  return _elem.get_decimal128().value.to_string();
+                    if constexpr (std::is_same_v<T, std::string>)  return _value.get_decimal128().value.to_string();
                     break;
                 case bsoncxx::type::k_string:
-                    if constexpr (std::is_same_v<T, std::string>)  return std::string(_elem.get_string().value);
+                    if constexpr (std::is_same_v<T, std::string>)  return std::string(_value.get_string().value);
                     break;
                 case bsoncxx::type::k_bool:
-                    if constexpr (std::is_same_v<T, bool>)         return _elem.get_bool().value;
+                    if constexpr (std::is_same_v<T, bool>)         return _value.get_bool().value;
                     break;
                 case bsoncxx::type::k_array:
-                    if constexpr (std::is_same_v<T, bsoncxx::document::view>) return _elem.get_array().value;
+                    if constexpr (std::is_same_v<T, bsoncxx::array::view>) return _value.get_array().value;
                     break;
                 case bsoncxx::type::k_document:
-                    if constexpr (std::is_same_v<T, bsoncxx::document::view>) return _elem.get_document().value;
+                    if constexpr (std::is_same_v<T, bsoncxx::document::view>) return _value.get_document().value;
                     break;
                 default: break;
             }
@@ -336,13 +345,13 @@ public:
 
     std::string toString() const {
         try {
-            switch (_elem.type()) {
-                case bsoncxx::type::k_string:  return std::string(_elem.get_string().value);
-                case bsoncxx::type::k_int32:   return std::to_string(_elem.get_int32().value);
-                case bsoncxx::type::k_int64:   return std::to_string(_elem.get_int64().value);
-                case bsoncxx::type::k_double:  return std::to_string(_elem.get_double().value);
-                case bsoncxx::type::k_bool:    return _elem.get_bool().value ? "true" : "false";
-                case bsoncxx::type::k_oid:     return _elem.get_oid().value.to_string();
+            switch (_value.type()) {
+                case bsoncxx::type::k_string:  return std::string(_value.get_string().value);
+                case bsoncxx::type::k_int32:   return std::to_string(_value.get_int32().value);
+                case bsoncxx::type::k_int64:   return std::to_string(_value.get_int64().value);
+                case bsoncxx::type::k_double:  return std::to_string(_value.get_double().value);
+                case bsoncxx::type::k_bool:    return _value.get_bool().value ? "true" : "false";
+                case bsoncxx::type::k_oid:     return _value.get_oid().value.to_string();
                 case bsoncxx::type::k_null:    return "null";
                 default: break;
             }
@@ -350,7 +359,7 @@ public:
         return "";
     }
     std::string jsonString() const { return toString(); }
-    std::string String() const { return std::string(_elem.get_string().value); }
+    std::string String() const { return std::string(_value.get_string().value); }
     std::string string() const { return String(); }
 
     double number() const {
@@ -370,8 +379,8 @@ public:
 
     BSONObj Obj() const {
         try {
-            if (_elem.type() == bsoncxx::type::k_document)
-                return BSONObj(_elem.get_document().value);
+            if (_value.type() == bsoncxx::type::k_document)
+                return BSONObj(_value.get_document().value);
         } catch (...) {}
         return BSONObj();
     }
@@ -379,33 +388,45 @@ public:
     BSONObj subobj() const { return Obj(); }
 
     std::string date() const {
-        try { return std::to_string(_elem.get_date().value.count()); } catch (...) { return ""; }
+        try { return std::to_string(_value.get_date().value.count()); } catch (...) { return ""; }
     }
     std::string regex() const {
-        try { return std::string(_elem.get_regex().regex); } catch (...) { return ""; }
+        try { return std::string(_value.get_regex().regex); } catch (...) { return ""; }
     }
     std::string code() const {
-        try { return std::string(_elem.get_code().code); } catch (...) { return ""; }
+        try { return std::string(_value.get_code().code); } catch (...) { return ""; }
     }
     // Array() — get the elements of an array as a vector of BSONElement
     std::vector<BSONElement> Array() const {
         std::vector<BSONElement> result;
         try {
-            if (_elem.type() == bsoncxx::type::k_array) {
-                for (auto el : _elem.get_array().value)
-                    result.emplace_back(BSONElement(el));
+            if (_value.type() == bsoncxx::type::k_array) {
+                for (auto el : _value.get_array().value)
+                    result.emplace_back(BSONElement(el.get_value()));
             }
         } catch (...) {}
         return result;
     }
     OID OIDValue() const {
-        try { return OID(_elem.get_oid().value.to_string()); } catch (...) { return OID(); }
+        try { return OID(_value.get_oid().value.to_string()); } catch (...) { return OID(); }
     }
 
-    bsoncxx::document::element elem() const { return _elem; }
+    bsoncxx::types::bson_value::view value() const { return _value; }
+    // Legacy elem() — kept for internal adapter use; may be null for array elements
+    bsoncxx::document::element elem() const { return {}; }
+    
+    // Legacy embeddedObject() — returns the embedded BSON document
+    BSONObj embeddedObject() const {
+        try {
+            if (_value.type() == bsoncxx::type::k_document)
+                return BSONObj(_value.get_document().value);
+        } catch (...) {}
+        return BSONObj();
+    }
 
 private:
-    bsoncxx::document::element _elem;
+    bsoncxx::types::bson_value::view _value;
+    std::string _key;
 };
 
 } // namespace mongo
@@ -516,18 +537,68 @@ inline std::string BSONObj::toString() const {
 namespace mongo {
 
 using BSONArray = bsoncxx::array::view;
-using BSONArrayBuilder = bsoncxx::builder::basic::array;
 using BSONElementIterator = bsoncxx::document::view::iterator;
+
+// BSONArrayBuilder wrapper - provides legacy API for bsoncxx array builder
+class BSONArrayBuilder {
+public:
+    BSONArrayBuilder() : _impl(std::make_shared<ArrayBuilderImpl>()) {}
+    
+    BSONArrayBuilder& append(const BSONObj& obj) {
+        _impl->arr.append(bsoncxx::document::value(obj.view()));
+        return *this;
+    }
+    BSONArrayBuilder& append(const BSONElement& elem) {
+        _impl->arr.append(elem.value());
+        return *this;
+    }
+    BSONArrayBuilder& append(int32_t val) {
+        _impl->arr.append(val);
+        return *this;
+    }
+    BSONArrayBuilder& append(int64_t val) {
+        _impl->arr.append(val);
+        return *this;
+    }
+    BSONArrayBuilder& append(double val) {
+        _impl->arr.append(val);
+        return *this;
+    }
+    BSONArrayBuilder& append(bool val) {
+        _impl->arr.append(val);
+        return *this;
+    }
+    BSONArrayBuilder& append(const std::string& val) {
+        _impl->arr.append(val);
+        return *this;
+    }
+    BSONArrayBuilder& append(const char* val) {
+        _impl->arr.append(std::string(val));
+        return *this;
+    }
+    
+    BSONObj done() {
+        auto arr = _impl->arr.extract();
+        // BSON arrays and documents share the same binary layout; cast to document view.
+        return BSONObj(bsoncxx::document::view(arr.data(), arr.length()));
+    }
+    
+private:
+    struct ArrayBuilderImpl {
+        bsoncxx::builder::basic::array arr;
+    };
+    std::shared_ptr<ArrayBuilderImpl> _impl;
+};
 
 // ============================================================================
 // BSONObjBuilder — legacy wrapper over bsoncxx::builder::basic::document
 // Provides the append-style API used by shell/bson/json.cpp
 // ============================================================================
 namespace detail {
-struct BSONBuilderImpl {
-    bsoncxx::builder::basic::document doc;
-    bool finished = false;
-};
+    struct BSONBuilderImpl {
+        bsoncxx::builder::basic::document doc;
+        bool finished = false;
+    };
 } // namespace detail
 
 class BSONObjBuilder {
@@ -586,13 +657,22 @@ public:
     // --- BSONElement ---
     BSONObjBuilder& append(const std::string& key, const BSONElement& value) {
         try {
-            auto view = value.elem().get_value();
-            _impl->doc.append(bsoncxx::builder::basic::kvp(key, std::move(view)));
+            _impl->doc.append(bsoncxx::builder::basic::kvp(key, value.value()));
         } catch (...) {}
         return *this;
     }
-
+    // Legacy single-arg append(element) — uses element's fieldName as key
+    BSONObjBuilder& append(const BSONElement& element) {
+        try {
+            _impl->doc.append(bsoncxx::builder::basic::kvp(element.fieldName(), element.value()));
+        } catch (...) {}
+        return *this;
+    }
     // --- specialized appends ---
+    BSONObjBuilder& appendBool(const std::string& key, bool value) {
+        _impl->doc.append(bsoncxx::builder::basic::kvp(key, value));
+        return *this;
+    }
     BSONObjBuilder& appendNull(const std::string& key) {
         _impl->doc.append(bsoncxx::builder::basic::kvp(key, bsoncxx::types::b_null{}));
         return *this;
@@ -644,8 +724,6 @@ public:
     }
 
     // --- sub-objects ---
-    // Returns a sub-builder; when done() is called on the result,
-    // the sub-document is appended to this builder under `key`.
     BSONObjBuilder subobjStart(const std::string& key) {
         auto child = std::make_shared<detail::BSONBuilderImpl>();
         BSONObjBuilder sub(child, key);
@@ -661,28 +739,29 @@ public:
     }
 
     // --- finalize ---
-    void done() {
-        if (_impl->finished) return;
+    BSONObj done() {
+        if (_impl->finished) return BSONObj();
         _impl->finished = true;
         if (_parentImpl) {
-            // Extract our document and append it to the parent's document
             auto result = BSONObj(_impl->doc.extract());
             _parentImpl->doc.append(
                 bsoncxx::builder::basic::kvp(_parentKey,
                     bsoncxx::document::value(result.view())));
+            return result;  // Return the built sub-document/array
         }
-    }
-
-    BSONObj obj() {
-        done();
-        if (_parentImpl) return BSONObj();
         return BSONObj(_impl->doc.extract());
     }
 
-    // Field name for array index ("0", "1", ...)
-    static std::string numStr(std::uint32_t index) { return std::to_string(index); }
+    BSONObj obj() {
+        return done();
+    }
 
-    // Streaming append for BSON macro: alternates key, value, key, value...
+    // Streaming operator for BSONElement (b << element)
+    BSONObjBuilder& operator<<(const BSONElement& element) {
+        append(element);
+        return *this;
+    }
+    // Streaming operator for values (b << value) — alternates key, value, key, value...
     template<typename T>
     BSONObjBuilder& operator<<(const T& val) {
         if (_streamExpectKey) {
@@ -694,11 +773,30 @@ public:
         }
         return *this;
     }
-
-    // appendArray — append all elements of a BSON array
-    BSONObjBuilder& appendArray(const std::string& key, const BSONObj& arr) {
-        return append(key, arr);
+    // Explicit overload for std::string (avoids ambiguity with const char*)
+    BSONObjBuilder& operator<<(const std::string& val) {
+        if (_streamExpectKey) {
+            _streamKey = val;
+            _streamExpectKey = false;
+        } else {
+            append(_streamKey, val);
+            _streamExpectKey = true;
+        }
+        return *this;
     }
+    
+    // appendArray — append a BSONArray (from BSONArrayBuilder or BSONObj)
+    BSONObjBuilder& appendArray(const std::string& key, const BSONObj& arr) {
+        try {
+            _impl->doc.append(bsoncxx::builder::basic::kvp(key, bsoncxx::document::value(arr.view())));
+        } catch (...) {}
+        return *this;
+    }
+    BSONObjBuilder& appendArray(const char* key, const BSONObj& arr) {
+        return appendArray(std::string(key), arr);
+    }
+    
+    
     // appendElements — copy all fields from another BSONObj
     BSONObjBuilder& appendElements(const BSONObj& src) {
         for (auto el : src.view()) {
@@ -776,6 +874,12 @@ inline BSONElement indexOf(const BSONObj& obj, int index) {
 
 inline std::string toJsonString(const BSONObj& obj, bool /*pretty*/ = false) {
     return bsoncxx::to_json(obj.view());
+}
+
+// Namespace helper: extract database name from "database.collection" string
+inline std::string nsToDatabase(const std::string& ns) {
+    auto dot = ns.find('.');
+    return (dot != std::string::npos) ? ns.substr(0, dot) : ns;
 }
 
 // Hex / digest utilities (implemented in bson_compat.cpp)

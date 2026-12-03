@@ -3,6 +3,7 @@
 #include <QAction>
 #include <QMenu>
 #include <QMessageBox>
+#include <sstream>
 
 #include "robomongo/core/domain/MongoServer.h"
 #include "robomongo/core/domain/MongoDatabase.h"

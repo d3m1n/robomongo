@@ -15,6 +15,9 @@ public:
     std::string ns() const { return _ns; }
     static NamespaceString fromString(const std::string& ns) { return NamespaceString(ns); }
     bool isSystemNS() const { return coll().rfind("system.", 0) == 0; }
+    
+    // Implicit conversion to std::string for legacy API compatibility
+    operator std::string() const { return _ns; }
 private:
     std::string _ns;
 };

@@ -50,6 +50,8 @@ set(CORE_SOURCES
     core/utils/Logger.cpp
     core/utils/BsonUtils.cpp
     core/bson_compat/bson_compat.cpp
+    core/bson_compat/scripting_engine_shim.cpp
+    core/bson_compat/shell_utils.cpp
     utils/StringOperations.cpp
     utils/common.cpp
     core/HexUtils.cpp

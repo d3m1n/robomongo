@@ -2,6 +2,7 @@
 
 #include <QAction>
 #include <QMenu>
+#include <sstream>
 
 #include "robomongo/gui/widgets/explorer/AddEditIndexDialog.h"
 #include "robomongo/gui/widgets/explorer/ExplorerCollectionIndexesDir.h"
