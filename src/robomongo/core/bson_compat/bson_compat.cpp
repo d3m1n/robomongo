@@ -1,5 +1,8 @@
 #include "bson_compat.h"
 
+// ssl_options.h declares the globals defined at the bottom of this file.
+#include "mongo/util/net/ssl_options.h"
+
 #include <sstream>
 #include <iomanip>
 
@@ -7,15 +10,6 @@ namespace mongo {
 
 std::string toHexLower(const std::string& s) {
     return toHexLower(s.data(), static_cast<int>(s.size()));
-}
-
-std::string toHexLower(const void* data, int len) {
-    const auto* bytes = static_cast<const unsigned char*>(data);
-    std::ostringstream ss;
-    for (int i = 0; i < len; ++i) {
-        ss << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(bytes[i]);
-    }
-    return ss.str();
 }
 
 std::string fromHex(const std::string& hex) {

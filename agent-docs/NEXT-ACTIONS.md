@@ -14,19 +14,19 @@
 | 1 | Fix `MongoServer.cpp` std::stringstream operator<< error | Critical | **Done** (2026-12-04: `#include <sstream>` + shim `StringBuilder`; compiles) | — |
 | 2 | Fix remaining MD5 API usages in `MongoCollection.cpp`, `MongoDocument.cpp`, `MongoQueryInfo.cpp` | Critical | **Done** (2026-12-04: all `.cpp` in `DOMAIN/LEGACY` sets compile — 0 C-errors in build `20261204c`; MD5 shim + `digestToString` in place) | — |
 | 3 | Verify `BSONObjBuilder::append(BSONElement)` single-arg overload | High | **Done** (overload exists; `Notifier.cpp` `builder.append(id)` compiles) | — |
-| 4 | Achieve clean `robo3t.exe` build (Release x64) | Critical | **In progress** — 0 compile errors since `20261204c`; remaining failure was `LNK1181: robomongo_ssh.lib` (target is named `ssh`, fixed in CMakeLists), relink running | — |
+| 4 | Achieve clean `robo3t.exe` build (Release x64) | Critical | **Done** (2026-12-04 01:25: `BUILD_EXIT=0`, `robo3t.exe` 2.4 MB, 0 errors / 23 warnings; log `build-robo3t-20261204g.log`; commit `d10af8f3` + link fixes) | — |
 
 ---
 
-## Phase 2 Completion
+## Next: Phase 2 adapter integration (unblocked by #4)
 
 | # | Task | Priority | Status | Dependencies |
 |---|------|----------|--------|--------------|
-| 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | Not started | #4 |
-| 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | Not started | #4 |
+| 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | Not started | #4 ✅ |
+| 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | Not started | #4 ✅ |
 | 7 | Migrate credential storage to `DpapiCredentialStore` | High | Not started | #5 |
 | 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | Not started | #5, #6 |
-| 9 | Add baseline automated tests (unit + integration) | High | Not started | #4 |
+| 9 | Add baseline automated tests (unit + integration) | High | Not started | #4 ✅ |
 
 ---
 

@@ -247,12 +247,16 @@ private:
     std::string _value;
 };
 
-// Legacy helpers referenced by HexUtils / shell code
+// Legacy helpers referenced by HexUtils / shell code.
+// Declarations only — NOT marked inline: the definitions live in
+// bson_compat.cpp, and an inline-marked declaration with an out-of-line
+// definition lets MSVC inline everything away and emit no symbol at all
+// (observed as LNK2019 on mongo::fromHex / mongo::toHexLower).
 inline BinDataType newUUIDType() { return BinDataType::newUUID; }
-inline std::string toHexLower(const std::string& s);
-inline std::string fromHex(const std::string& hex);
-inline std::string toHexLower(const void* data, int len);
-inline std::string digestToString(const std::string& input);
+std::string toHexLower(const std::string& s);
+std::string fromHex(const std::string& hex);
+std::string toHexLower(const void* data, int len);
+std::string digestToString(const std::string& input);
 
 // ---- StringBuilder (legacy mongo::StringBuilder: a stream-like string) ----
 class StringBuilder {

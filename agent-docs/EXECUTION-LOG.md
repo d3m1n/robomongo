@@ -184,7 +184,7 @@ $lines | mongosh --quiet --file bridge_probe3.js "mongodb://127.0.0.1:27142/test
 
 ## Phase 2 build unblock (2026-12-04) - bson shim v3 fixes
 
-Build evidence: `build-scripts/build-robo3t-20261204c.log` — **0 compile errors** (previously ~180 unique C-errors); the only remaining failure was a link error, fixed below.
+Build evidence: `build-scripts/build-robo3t-20261204c.log` — **0 compile errors** (previously ~180 unique C-errors); `build-robo3t-20261204g.log` — **link success, `robo3t.exe` produced (2 416 640 bytes), `BUILD_EXIT=0` at 01:25**.
 
 | Change | File | Notes |
 |--------|------|-------|
@@ -209,4 +209,22 @@ Build evidence: `build-scripts/build-robo3t-20261204c.log` — **0 compile error
 | **Link fix**: `robomongo_ssh` -> `ssh` (target is `add_library(ssh ...)`; `robomongo_ssh.lib` never existed -> `LNK1181`) | `src/robomongo/CMakeLists.txt` (2 places) | link stage reached for the first time |
 
 Remaining: re-run configure+build (`20261204d` in flight) to confirm `robo3t.exe` links.
+
+---
+
+## Phase 2 link success (2026-12-04 01:25) - `robo3t.exe` built
+
+| Iteration | Result | Root cause found |
+|-----------|--------|------------------|
+| `20261204d` | LNK1120 (23 unresolved) | `ssh.lib` winsock symbols (`ws2_32` missing); `mongo::sslGlobalParams`/`shellGlobalParams` had no definitions; `toHexLower/fromHex` unresolved |
+| `20261204e` | C2084 duplicate + C2146 | `bson_compat.cpp` had a duplicated `toHexLower` body; globals defined without including `ssl_options.h` |
+| `20261204f` | LNK1120 (2 unresolved) | `mongo::fromHex` / `mongo::toHexLower(void const*, int)` still missing — declared `inline` in the header but defined in `bson_compat.cpp`; MSVC inlined the entire chain into the unused `digestToString` and emitted **no symbol** |
+| `20261204g` | **`BUILD_EXIT=0`** | Removed `inline` from the four out-of-line declarations (definitions live in `bson_compat.cpp`); `ssh` target links `ws2_32`; shim globals defined in `bson_compat.cpp` / `shell_utils.cpp` |
+
+Fixes after `d10af8f3`:
+- `bson_compat.h`: `inline` removed from `toHexLower(std::string)` / `fromHex` / `toHexLower(void*, int)` / `digestToString` declarations (with comment explaining the MSVC COMDAT emission trap)
+- `bson_compat.cpp`: include `mongo/util/net/ssl_options.h` before defining `sslGlobalParams` / `serverGlobalParams`
+- `ssh/CMakeLists.txt`: `ws2_32` added (winsock2 import symbols in `ssh.obj`)
+
+`robo3t.exe` dependencies (dumpbin /dependents): bsoncxx DLL, libssh2, Qt5 Network/Widgets/Gui/Core, VC runtime — expected set for windeployqt at Phase 5.
 
