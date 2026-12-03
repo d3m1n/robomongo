@@ -396,6 +396,9 @@ public:
     std::string code() const {
         try { return std::string(_value.get_code().code); } catch (...) { return ""; }
     }
+    // Legacy _asCode() — internal method used by MongoFunction
+    std::string _asCode() const { return code(); }
+
     // Array() — get the elements of an array as a vector of BSONElement
     std::vector<BSONElement> Array() const {
         std::vector<BSONElement> result;
@@ -427,6 +430,25 @@ public:
 private:
     bsoncxx::types::bson_value::view _value;
     std::string _key;
+};
+
+} // namespace mongo
+
+// ============================================================================
+// BSONCode — legacy wrapper for JavaScript code in BSON (bsoncxx::types::b_code)
+// ============================================================================
+namespace mongo {
+
+class BSONCode {
+public:
+    BSONCode() = default;
+    explicit BSONCode(const std::string& code) : _code(code) {}
+    explicit BSONCode(const char* code) : _code(code ? code : "") {}
+    const std::string& code() const { return _code; }
+    operator std::string() const { return _code; }
+
+private:
+    std::string _code;
 };
 
 } // namespace mongo
@@ -643,6 +665,14 @@ public:
     BSONObjBuilder& append(const std::string& key, const OID& value) {
         try {
             _impl->doc.append(bsoncxx::builder::basic::kvp(key, bsoncxx::oid(value.str())));
+        } catch (...) {}
+        return *this;
+    }
+    // --- BSONCode (JavaScript code) ---
+    BSONObjBuilder& append(const std::string& key, const BSONCode& value) {
+        try {
+            _impl->doc.append(bsoncxx::builder::basic::kvp(key,
+                bsoncxx::types::b_code{value.code()}));
         } catch (...) {}
         return *this;
     }

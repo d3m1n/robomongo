@@ -49,6 +49,7 @@
 #include "robomongo/gui/dialogs/ChangeShellTimeoutDialog.h"
 #include "robomongo/gui/GuiRegistry.h"
 #include "robomongo/gui/AppStyle.h"
+#include <sstream>
 
 namespace
 {

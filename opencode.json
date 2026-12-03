@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    {
+      "package": "D:/MyProjects/robomongo/.opencode/plugins/opencode2-autocontinue",
+      "options": {
+        "enabled": true,
+        "trigger_policy": "always",
+        "max_consecutive": 20,
+        "cooldown_ms": 10000,
+        "log_level": "info",
+        "message": "Прочитай AGENTS.md; проверь agent-docs/NEXT-ACTIONS.md; выбери следующую незавершённую задачу; выполни работу до конечной цели; обнови статус и сохрани прогресс."
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 #include "robomongo/gui/widgets/workarea/BsonTreeModel.h"
 
 #include <mongo/client/dbclient_base.h>
+#include "robomongo/core/bson_compat/mongo/constants.h"
 #include "robomongo/core/settings/SettingsManager.h"
 #include "robomongo/core/AppRegistry.h"
 #include "robomongo/core/utils/BsonUtils.h"

@@ -32,6 +32,11 @@ public:
         return static_cast<T*>(_tl.get());
     }
 
+    // Non-template getter for legacy code that uses 'auto tlPtr = getTransportLayer()'
+    TransportLayer* getTransportLayer() {
+        return static_cast<TransportLayer*>(_tl.get());
+    }
+
     virtual ~ServiceContext() = default;
 
 private:

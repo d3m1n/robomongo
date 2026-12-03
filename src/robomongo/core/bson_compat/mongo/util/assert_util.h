@@ -2,6 +2,7 @@
 // assert_util compatibility shim for legacy mongo:: namespace
 #include <stdexcept>
 #include <string>
+#include "mongo/base/status.h"
 
 namespace mongo {
 
@@ -58,7 +59,14 @@ inline void massert(int code, const std::string& msg, bool cond) {
 template <typename T>
 inline void uassertStatusOK(const T& statusOrWith) {
     if (!statusOrWith.isOK()) {
-        uasserted(statusOrWith.getCode(), statusOrWith.reason());
+        uasserted(statusOrWith.code(), statusOrWith.reason());
+    }
+}
+
+// Non-template overload for mongo::Status (avoids template deduction issues)
+inline void uassertStatusOK(const Status& status) {
+    if (!status.isOK()) {
+        uasserted(status.code(), status.reason());
     }
 }
 

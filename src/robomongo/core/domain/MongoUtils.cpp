@@ -21,13 +21,9 @@ namespace Robomongo
         std::string buildPasswordHash(const std::string &username, const std::string &password)
         {
             std::string sum = username + ":mongo:" + password;
-            const char * s = sum.c_str();
 
             mongo::md5digest d;
-            md5_state_t st;
-            md5_init(&st);
-            md5_append( &st , (const md5_byte_t*)s , strlen( s ) );
-            md5_finish(&st, d);
+            mongo::md5_compute(sum, d);
 
             return mongo::digestToString(d);
         }

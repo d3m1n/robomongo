@@ -1,5 +1,7 @@
 #include "robomongo/core/domain/MongoServer.h"
 
+#include <sstream>
+
 #include "robomongo/core/domain/MongoDatabase.h"
 #include "robomongo/core/settings/ConnectionSettings.h"
 #include "robomongo/core/settings/SshSettings.h"
