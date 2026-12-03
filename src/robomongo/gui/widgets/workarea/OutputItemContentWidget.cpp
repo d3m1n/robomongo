@@ -190,7 +190,8 @@ namespace Robomongo
             // Build original pipeline object, and append extra skip and limit for paging
             std::string pipelineModified = "[";
             for (int i = 0; ; i++) {
-                auto const obj = mongo::tojson(_aggrInfo.pipeline.getObjectField(std::to_string(i)));
+                // Extended JSON of the pipeline stage (mongo::tojson in the legacy driver).
+                auto const obj = _aggrInfo.pipeline.getObjectField(std::to_string(i)).json();
                 if (obj.empty() || "{}" == obj)
                     break;
 

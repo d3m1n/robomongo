@@ -1,5 +1,10 @@
 #include "robomongo/core/utils/BsonUtils.h"
 
+#include <sstream>
+#include <limits>
+#include <cmath>
+#include <cstdio>
+
 #include <mongo/client/dbclient_base.h>
 //#include <mongo/bson/bsonobjiterator.h>
 #include "mongo/util/base64.h"
@@ -196,7 +201,7 @@ namespace Robomongo
                                 s << "    ";
                         }
 
-                        if (strtol(e.fieldName(), 0, 10) > count) {
+                        if (strtol(e.fieldName().c_str(), 0, 10) > count) {
                             s << "undefined";
                         }
                         else {
@@ -218,15 +223,16 @@ namespace Robomongo
                 break;
             }
             case DBRef: {
-                mongo::OID *x = (mongo::OID *) (elem.valuestr() + elem.valuestrsize());
+                const mongo::OID x = elem.dbRefOid();
+                const std::string ns = elem.dbRefNamespace();
                 if ( format == TenGen )
                     s << "DBRef(";
                 else
                     s << "{ \"$ref\" : ";
-                s << '"' << elem.valuestr() << "\", ";
+                s << '"' << ns << "\", ";
                 if ( format != TenGen )
                     s << "\"$id\" : ";
-                s << '"' << *x << "\"";
+                s << '"' << x << "\"";
                 if ( format == TenGen )
                     s << ')';
                 else
@@ -249,8 +255,9 @@ namespace Robomongo
                 }
                 break;
             case BinData: {
-                int len = *(int *)( elem.value() );
-                BinDataType type = BinDataType( *(char *)( (int *)( elem.value() ) + 1 ) );
+                int len = 0;
+                const char *start = elem.binData(len);
+                BinDataType type = elem.binDataType();
 
                 if (type == mongo::bdtUUID || type == mongo::newUUID) {
                     s << HexUtils::formatUuid(elem, uuidEncoding);
@@ -258,12 +265,11 @@ namespace Robomongo
                 }
 
                 s << "{ \"$binary\" : \"";
-                char *start = ( char * )( elem.value() ) + sizeof( int ) + 1;
-                base64::encode( s , start , len );
+                base64::encode(s, start, static_cast<std::size_t>(len));
                 s << "\", \"$type\" : \"" << hex;
                 s.width( 2 );
                 s.fill( '0' );
-                s << type << dec;
+                s << static_cast<int>(type) << dec;
                 s << "\" }";
                 break;
             }
@@ -639,7 +645,7 @@ namespace Robomongo
                 break;
             case jstOID:
                 {
-                    std::string idValue = elem.OID().toString();
+                    std::string idValue = elem.OIDValue().toString();
                     char buff[256] = {0};
                     sprintf(buff, "ObjectId(\"%s\")", idValue.c_str());
                     con.append(buff);

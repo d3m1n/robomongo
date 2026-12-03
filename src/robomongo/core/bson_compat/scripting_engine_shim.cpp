@@ -77,6 +77,4 @@ double Scope::getNumber(const std::string& fieldName) {
     return 0.0;
 }
 
-BSONObj Scope::getObjectField_stub_unused;   // (placeholder removed below)
-
 }  // namespace mongo

@@ -1,3 +1,5 @@
+#include <sstream>
+
 #include "robomongo/core/domain/App.h"
 
 #include <QHash>

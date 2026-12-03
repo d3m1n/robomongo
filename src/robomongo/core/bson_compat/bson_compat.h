@@ -23,11 +23,15 @@
 #include <vector>
 #include <cstdint>
 #include <cstring>
+#include <ctime>
+#include <cstdio>
 #include <optional>
 #include <memory>
 #include <utility>
 #include <chrono>
 #include <ostream>
+#include <sstream>
+#include <iomanip>
 #include <set>
 #include "mongo/util/assert_util.h"
 
@@ -40,6 +44,8 @@ namespace mongo { class BSONElement; class BSONObj; }
 namespace mongo {
 
 // ---- BSONType (unscoped: BsonUtils templates use bare enumerator names) ----
+// Duplicate values with distinct names are legal and give the legacy aliases
+// (jstOID, jstNULL, RegEx, bsonTimestamp) that the old mongo:: driver exposed.
 enum BSONType {
     MinKey = -1,
     EOO = 0,
@@ -50,37 +56,53 @@ enum BSONType {
     BinData = 5,
     Undefined = 6,
     oid = 7,
+    jstOID = 7,
     Bool = 8,
     Date = 9,
     Null = 10,
+    jstNULL = 10,
     Regex = 11,
+    RegEx = 11,
     DBRef = 12,
     Code = 13,
     Symbol = 14,
     CodeWScope = 15,
     NumberInt = 16,
     Timestamp = 17,
+    bsonTimestamp = 17,
     NumberLong = 18,
     NumberDecimal = 19,
     MaxKey = 127
 };
 
-// ---- BinDataType (SCOPED enum: avoids mongo::BinData name clash with
-//      BSONType::BinData; legacy code reaches subtypes as BinDataType::X) ----
+// ---- BinDataType (SCOPED enum: avoids the mongo::BinData / BSONType::BinData
+//      clash; legacy code reaches subtypes as BinDataType::X) ----
+// Subtype values follow the legacy driver: 3 = legacy UUID (bdtUUID),
+// 4 = RFC-compliant UUID (newUUID).
 enum class BinDataType : std::uint8_t {
     BinData = 0,
     Function = 1,
     ByteArray_DEPRECATED = 2,
-    UUIDDeprecated = 3,
-    MD5 = 5,
-    ByteArray = 4,
-    bdtUUID = 4,
-    UUID = 4,
     OldBinary = 2,
+    UUIDDeprecated = 3,
+    bdtUUID = 3,
+    ByteArray = 4,
+    UUID = 4,
+    newUUID = 4,
+    MD5 = 5,
     Custom = 0x80
 };
 
 inline BinDataType& operator<<=(BinDataType& lhs, int rhs) { lhs = static_cast<BinDataType>(rhs); return lhs; }
+
+// Namespace-level aliases: legacy code writes mongo::bdtUUID / mongo::newUUID
+// as values (the legacy BinDataType enum was unscoped).
+inline constexpr BinDataType bdtUUID = BinDataType::bdtUUID;
+inline constexpr BinDataType newUUID = BinDataType::newUUID;
+
+inline std::ostream& operator<<(std::ostream& os, BinDataType t) {
+    return os << static_cast<int>(t);
+}
 
 // ---- JsonStringFormat (legacy formatting modes used by BsonUtils) ----
 enum JsonStringFormat {
@@ -99,7 +121,38 @@ enum UUIDEncoding {
 };
 
 // ---- Date (milliseconds since epoch) ----
-using Date_t = std::int64_t;
+// A class rather than an alias: legacy code treats Date_t as an object
+// (`d.toMillisSinceEpoch()`) and also writes `Date_t d = elem.date()`.
+class Date_t {
+public:
+    Date_t() = default;
+    Date_t(std::int64_t ms) : _ms(ms) {}
+    explicit Date_t(std::chrono::milliseconds ms) : _ms(ms.count()) {}
+    std::int64_t toMillisSinceEpoch() const { return _ms; }
+    std::chrono::milliseconds toChrono() const { return std::chrono::milliseconds(_ms); }
+    // Legacy Date_t::toString(): ISO-8601 UTC ("2024-01-02T03:04:05.000Z").
+    std::string toString() const {
+        const std::time_t secs = static_cast<std::time_t>(_ms / 1000);
+        const int millis = static_cast<int>(_ms % 1000);
+        std::tm tm{};
+#if defined(_WIN32)
+        gmtime_s(&tm, &secs);
+#else
+        gmtime_r(&secs, &tm);
+#endif
+        char buf[40];
+        std::snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ",
+                      tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+                      tm.tm_hour, tm.tm_min, tm.tm_sec, millis);
+        return std::string(buf);
+    }
+    operator std::int64_t() const { return _ms; }
+    bool operator==(const Date_t& o) const { return _ms == o._ms; }
+    bool operator!=(const Date_t& o) const { return _ms != o._ms; }
+    bool operator<(const Date_t& o) const { return _ms < o._ms; }
+private:
+    std::int64_t _ms = 0;
+};
 
 // ---- StringData ----
 class StringData {
@@ -162,17 +215,23 @@ private:
     bool _valid = false;
 };
 
+inline std::ostream& operator<<(std::ostream& os, const OID& o) { return os << o.str(); }
+
 // ---- Timestamp ----
-class Timestamp {
+// Named TimestampData, not Timestamp: BSONType already has an unscoped
+// `Timestamp` enumerator in namespace mongo, and the two would collide.
+class TimestampData {
 public:
-    Timestamp() = default;
-    Timestamp(std::uint32_t secs, std::uint32_t inc) : _seconds(secs), _increment(inc) {}
+    TimestampData() = default;
+    TimestampData(std::uint32_t secs, std::uint32_t inc) : _seconds(secs), _increment(inc) {}
     std::uint32_t seconds() const { return _seconds; }
+    std::uint32_t getSecs() const { return _seconds; }
     std::uint32_t increment() const { return _increment; }
+    std::uint32_t getInc() const { return _increment; }
     std::uint64_t asull() const {
         return (static_cast<std::uint64_t>(_seconds) << 32) | _increment;
     }
-    bool operator==(const Timestamp& o) const { return asull() == o.asull(); }
+    bool operator==(const TimestampData& o) const { return asull() == o.asull(); }
 private:
     std::uint32_t _seconds = 0;
     std::uint32_t _increment = 0;
@@ -189,10 +248,49 @@ private:
 };
 
 // Legacy helpers referenced by HexUtils / shell code
-inline BinDataType newUUID() { return BinDataType::UUID; }
+inline BinDataType newUUIDType() { return BinDataType::newUUID; }
 inline std::string toHexLower(const std::string& s);
 inline std::string fromHex(const std::string& hex);
+inline std::string toHexLower(const void* data, int len);
 inline std::string digestToString(const std::string& input);
+
+// ---- StringBuilder (legacy mongo::StringBuilder: a stream-like string) ----
+class StringBuilder {
+public:
+    StringBuilder() = default;
+    explicit StringBuilder(const std::string& s) : _value(s) {}
+
+    template<typename T>
+    StringBuilder& operator<<(const T& v) {
+        std::ostringstream os;
+        os << v;
+        _value += os.str();
+        return *this;
+    }
+    StringBuilder& operator<<(std::ostream& (*manip)(std::ostream&)) {
+        std::ostringstream os;
+        os << manip;
+        _value += os.str();
+        return *this;
+    }
+    StringBuilder& operator<<(char c) { _value.push_back(c); return *this; }
+
+    StringBuilder& operator<<(BinDataType t) {
+        _value += std::to_string(static_cast<int>(t));
+        return *this;
+    }
+
+    const std::string& str() const { return _value; }
+    std::string toString() const { return _value; }
+    operator std::string() const { return _value; }
+    const char* c_str() const { return _value.c_str(); }
+    std::size_t size() const { return _value.size(); }
+    bool empty() const { return _value.empty(); }
+    StringBuilder& operator<<(const StringBuilder& other) { _value += other._value; return *this; }
+
+private:
+    std::string _value;
+};
 
 // BSON macro for inline BSON construction: BSON("key" << "value" << "key2" << 42)
 // Implemented as a helper that builds from a bsoncxx basic document.
@@ -264,6 +362,23 @@ public:
     BSONObj getOwned() const { return *this; }
     bool isABSONObj() const { return true; }
 
+    BSONObj getObjectField(const std::string& name) const { return getObjectField(name.c_str()); }
+
+    // Robo 3T extension: a BSONObj explicitly flagged as an array (the legacy
+    // shell called markAsArray(); a plain document is judged by its keys).
+    void markAsArray() { _isArray = true; }
+    bool isArray() const {
+        if (_isArray) return true;
+        if (_view.empty()) return true;
+        for (auto el : _view) {
+            std::string key(el.key());
+            if (key.empty()) return false;
+            for (char c : key)
+                if (c < '0' || c > '9') return false;
+        }
+        return true;
+    }
+
     using const_iterator = bsoncxx::document::view::const_iterator;
     const_iterator begin() const { return _view.begin(); }
     const_iterator end() const { return _view.end(); }
@@ -273,6 +388,7 @@ public:
 private:
     std::shared_ptr<bsoncxx::document::value> _owned;
     bsoncxx::document::view _view;
+    bool _isArray = false;  // set by markAsArray() (Robo 3T shell extension)
 };
 
 } // namespace mongo
@@ -282,19 +398,51 @@ private:
 // ============================================================================
 namespace mongo {
 
+// bsoncxx type -> legacy BSONType. Legacy code switches on bare enumerator
+// names, so the shim must hand back BSONType, not bsoncxx::type.
+inline BSONType toBSONType(bsoncxx::type t) {
+    switch (t) {
+        case bsoncxx::type::k_double:        return NumberDouble;
+        case bsoncxx::type::k_string:        return String;
+        case bsoncxx::type::k_document:      return Object;
+        case bsoncxx::type::k_array:         return Array;
+        case bsoncxx::type::k_binary:        return BinData;
+        case bsoncxx::type::k_undefined:     return Undefined;
+        case bsoncxx::type::k_oid:           return oid;
+        case bsoncxx::type::k_bool:          return Bool;
+        case bsoncxx::type::k_date:          return Date;
+        case bsoncxx::type::k_null:          return Null;
+        case bsoncxx::type::k_regex:         return Regex;
+        case bsoncxx::type::k_dbpointer:     return DBRef;
+        case bsoncxx::type::k_code:          return Code;
+        case bsoncxx::type::k_symbol:        return Symbol;
+        case bsoncxx::type::k_codewscope:    return CodeWScope;
+        case bsoncxx::type::k_int32:         return NumberInt;
+        case bsoncxx::type::k_timestamp:     return Timestamp;
+        case bsoncxx::type::k_int64:         return NumberLong;
+        case bsoncxx::type::k_decimal128:    return NumberDecimal;
+        case bsoncxx::type::k_maxkey:        return MaxKey;
+        case bsoncxx::type::k_minkey:        return MinKey;
+        default:                             return EOO;
+    }
+}
+
 class BSONElement {
 public:
     BSONElement() = default;
     BSONElement(bsoncxx::document::element e)
-        : _value(e.get_value()), _key(std::string(e.key())) {}
+        : _value(e.get_value()), _key(std::string(e.key())), _eoo(false) {}
     BSONElement(bsoncxx::types::bson_value::view v, const std::string& key = "")
-        : _value(v), _key(key) {}
+        : _value(v), _key(key), _eoo(false) {}
 
-    bsoncxx::type type() const { return _value.type(); }
+    // Legacy code switches on BSONType enumerators (BsonUtils, BsonTreeModel).
+    BSONType type() const { return toBSONType(_value.type()); }
+    bsoncxx::type nativeType() const { return _value.type(); }
     bool isNull() const { return _value.type() == bsoncxx::type::k_null; }
     bool isABSONObj() const { return _value.type() == bsoncxx::type::k_document; }
-    bool eoo() const { return _value.type() == bsoncxx::type::k_minkey && _key.empty(); }
-    bool ok() const { return _value.type() != bsoncxx::type::k_minkey || !_key.empty(); }
+    // A default-constructed element is the end-of-object marker legacy loops test.
+    bool eoo() const { return _eoo; }
+    bool ok() const { return !_eoo; }
 
     std::string fieldName() const { return _key; }
     std::string fieldNameString() const { return _key; }
@@ -358,6 +506,10 @@ public:
         } catch (...) {}
         return "";
     }
+    // Legacy toString(withFieldName): renders `field: value` or just the value.
+    std::string toString(bool withFieldName) const {
+        return withFieldName ? (_key.empty() ? toString() : _key + ": " + toString()) : toString();
+    }
     std::string jsonString() const { return toString(); }
     std::string String() const { return std::string(_value.get_string().value); }
     std::string string() const { return String(); }
@@ -387,11 +539,28 @@ public:
     BSONObj obj() const { return Obj(); }
     BSONObj subobj() const { return Obj(); }
 
-    std::string date() const {
-        try { return std::to_string(_value.get_date().value.count()); } catch (...) { return ""; }
-    }
+    // Legacy date(): Date_t value.
+    Date_t date() const { return Date(); }
     std::string regex() const {
         try { return std::string(_value.get_regex().regex); } catch (...) { return ""; }
+    }
+    // Legacy regexFlags(): options string of a regex element ('i', 'm', 'x'...).
+    // Returned as a static empty string when absent so `for (const char* f = ...; *f; ++f)` is safe.
+    const char* regexFlags() const {
+        static const char kEmpty[1] = {0};
+        try {
+            if (_value.type() == bsoncxx::type::k_regex)
+                return _value.get_regex().options.data();
+        } catch (...) {}
+        return kEmpty;
+    }
+    // Legacy codeWScopeObject(): the scope document of a CodeWScope element.
+    BSONObj codeWScopeObject() const {
+        try {
+            if (_value.type() == bsoncxx::type::k_codewscope)
+                return BSONObj(_value.get_codewscope().scope);
+        } catch (...) {}
+        return BSONObj();
     }
     std::string code() const {
         try { return std::string(_value.get_code().code); } catch (...) { return ""; }
@@ -399,17 +568,124 @@ public:
     // Legacy _asCode() — internal method used by MongoFunction
     std::string _asCode() const { return code(); }
 
-    // Array() — get the elements of an array as a vector of BSONElement
+    // Array() — get the elements of an array as a vector of BSONElement.
+    // bsoncxx array elements carry no key, but legacy callers iterate them with
+    // BSONObjIterator semantics and read fieldName() (e.g. to detect gaps), so
+    // the positional index is supplied as the key.
     std::vector<BSONElement> Array() const {
         std::vector<BSONElement> result;
         try {
             if (_value.type() == bsoncxx::type::k_array) {
+                int index = 0;
                 for (auto el : _value.get_array().value)
-                    result.emplace_back(BSONElement(el.get_value()));
+                    result.emplace_back(el.get_value(), std::to_string(index++));
             }
         } catch (...) {}
         return result;
     }
+
+    // ---- legacy raw accessors (BSONElement API of the old mongo:: driver) ----
+    const char* valuestr() const {
+        try {
+            switch (_value.type()) {
+                case bsoncxx::type::k_string:  return _value.get_string().value.data();
+                case bsoncxx::type::k_symbol:  return _value.get_symbol().symbol.data();
+                case bsoncxx::type::k_code:    return _value.get_code().code.data();
+                default: break;
+            }
+        } catch (...) {}
+        return "";
+    }
+    // Legacy valuestrsize() includes the terminating null byte.
+    int valuestrsize() const {
+        try {
+            switch (_value.type()) {
+                case bsoncxx::type::k_string:  return static_cast<int>(_value.get_string().value.size()) + 1;
+                case bsoncxx::type::k_symbol:  return static_cast<int>(_value.get_symbol().symbol.size()) + 1;
+                case bsoncxx::type::k_code:    return static_cast<int>(_value.get_code().code.size()) + 1;
+                default: break;
+            }
+        } catch (...) {}
+        return 0;
+    }
+
+    std::int32_t _numberInt() const { return static_cast<std::int32_t>(asInt64()); }
+    std::int64_t _numberLong() const { return asInt64(); }
+    double _numberDouble() const { return number(); }
+    Decimal128 _numberDecimal() const {
+        try {
+            if (_value.type() == bsoncxx::type::k_decimal128)
+                return Decimal128(_value.get_decimal128().value.to_string());
+        } catch (...) {}
+        return Decimal128();
+    }
+    int Int() const { return Integer(); }
+    std::int64_t safeNumberLong() const { return asInt64(); }
+    std::int64_t numberLong() const { return asInt64(); }
+    double numberDouble() const { return number(); }
+    std::int32_t numberInt() const { return _numberInt(); }
+    Decimal128 numberDecimal() const { return _numberDecimal(); }
+    bool boolean() const { return Boolean(); }
+
+    // Binary subtype + payload. binData(len) fills len and returns the bytes.
+    BinDataType binDataType() const {
+        try {
+            if (_value.type() == bsoncxx::type::k_binary)
+                return static_cast<BinDataType>(static_cast<std::uint8_t>(_value.get_binary().sub_type));
+        } catch (...) {}
+        return BinDataType::BinData;
+    }
+    const char* binData(int& len) const {
+        try {
+            if (_value.type() == bsoncxx::type::k_binary) {
+                const auto& bin = _value.get_binary();
+                len = static_cast<int>(bin.size);
+                return reinterpret_cast<const char*>(bin.bytes);
+            }
+        } catch (...) {}
+        len = 0;
+        return "";
+    }
+
+    OID __oid() const { return OIDValue(); }
+    OID dbRefOid() const {
+        try {
+            if (_value.type() == bsoncxx::type::k_dbpointer)
+                return OID(_value.get_dbpointer().value.to_string());
+        } catch (...) {}
+        return OID();
+    }
+    std::string dbRefNamespace() const {
+        try {
+            if (_value.type() == bsoncxx::type::k_dbpointer)
+                return std::string(_value.get_dbpointer().collection);
+        } catch (...) {}
+        return "";
+    }
+
+    TimestampData timestamp() const {
+        try {
+            if (_value.type() == bsoncxx::type::k_timestamp) {
+                const auto& ts = _value.get_timestamp();
+                return TimestampData(ts.timestamp, ts.increment);
+            }
+        } catch (...) {}
+        return TimestampData();
+    }
+    std::uint32_t timestampInc() const { return timestamp().increment(); }
+    // Legacy timestampTime(): seconds as a Date_t.
+    Date_t timestampTime() const { return Date_t(static_cast<std::int64_t>(timestamp().seconds()) * 1000); }
+
+    Date_t Date() const {
+        try {
+            if (_value.type() == bsoncxx::type::k_date)
+                return Date_t(_value.get_date().value.count());
+        } catch (...) {}
+        return Date_t(0);
+    }
+
+    // Binary payload of any value (legacy elem value pointer semantics).
+    bsoncxx::types::bson_value::view rawValue() const { return _value; }
     OID OIDValue() const {
         try { return OID(_value.get_oid().value.to_string()); } catch (...) { return OID(); }
     }
@@ -430,6 +706,9 @@ public:
 private:
     bsoncxx::types::bson_value::view _value;
     std::string _key;
+    // bsoncxx has no end-of-object element; a default-constructed BSONElement is
+    // what legacy loops (`while (!e.eoo())`) use as the sentinel.
+    bool _eoo = true;
 };
 
 } // namespace mongo
@@ -721,7 +1000,7 @@ public:
     }
     BSONObjBuilder& appendDate(const std::string& key, const Date_t& ms) {
         _impl->doc.append(bsoncxx::builder::basic::kvp(key,
-            bsoncxx::types::b_date{std::chrono::milliseconds(ms)}));
+            bsoncxx::types::b_date{ms.toChrono()}));
         return *this;
     }
     BSONObjBuilder& appendRegex(const std::string& key, const std::string& pattern,
@@ -856,15 +1135,6 @@ inline BSONElement getField(const BSONObj& obj, const char* name) { return obj.g
 inline bool hasField(const BSONObj& obj, const char* name) { return obj.hasField(name); }
 inline BSONElement firstElement(const BSONObj& obj) { return obj.firstElement(); }
 inline int elementsCount(const BSONObj& obj) { return obj.nFields(); }
-
-// ============================================================================
-// BSONObjBuilder streaming operator (for BSON macro)
-// ============================================================================
-inline BSONObjBuilder& operator<<(BSONObjBuilder& b, const char* key) {
-    b.internal()  // Just set pending key; actual append happens on next <<
-    ; (void)key;
-    return b;
-}
 
 // BSON macro helper: builds a BSONObj from a lambda that appends to a builder
 template <typename Fn>

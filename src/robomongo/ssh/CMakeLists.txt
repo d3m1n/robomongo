@@ -28,7 +28,8 @@ add_library(ssh ssh.c log.c array.c)
 
 target_link_libraries(ssh
     PUBLIC
-        libssh2::libssh2_shared)
+        libssh2::libssh2_shared
+        ws2_32)
 
 # Third-party C code: don't treat warnings as errors
 if(MSVC)

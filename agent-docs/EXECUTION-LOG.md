@@ -179,3 +179,34 @@ $lines | mongosh --quiet --file bridge_probe3.js "mongodb://127.0.0.1:27142/test
 | Fix | Removed the `plugins` entry from `opencode.json` (kept only `$schema`); the single auto-discovered instance now reads settings from `.opencode/opencode2-autocontinue.json` |
 | Validation | Same API call: 105 plugins, one `opencode2-autocontinue` (`source=local`, `status=active`), zero entries with `status != active`, zero `Duplicate plugin ID` matches |
 | Docs | Plugin README: registration section now states the two loading paths are mutually exclusive and documents the duplicate-ID failure and the verification command |
+
+---
+
+## Phase 2 build unblock (2026-12-04) - bson shim v3 fixes
+
+Build evidence: `build-scripts/build-robo3t-20261204c.log` — **0 compile errors** (previously ~180 unique C-errors); the only remaining failure was a link error, fixed below.
+
+| Change | File | Notes |
+|--------|------|-------|
+| `Date_t` is now a class (ms since epoch) with `toMillisSinceEpoch()/toString()` | `bson_compat.h` | legacy code treats it as an object; `appendDate` adapted |
+| `Timestamp` -> `TimestampData` + `getSecs()/getInc()` | `bson_compat.h` | `Timestamp` would collide with the `BSONType::Timestamp` enumerator |
+| `BSONType` gains legacy aliases `jstOID/jstNULL/RegEx/bsonTimestamp` | `bson_compat.h` | duplicate values are legal for unscoped enums |
+| `BinDataType`: `bdtUUID=3`, `newUUID=4` per legacy driver + `mongo::bdtUUID`/`mongo::newUUID` constants + `operator<<` | `bson_compat.h` | previous table had UUID=4/MD5=5 conflicting with legacy 3/4 semantics |
+| `BSONElement`: `type()` returns `BSONType` (legacy) via `toBSONType()`; `nativeType()` for bsoncxx | `bson_compat.h` | legacy switch statements depend on this |
+| `BSONElement` adds: `valuestr/valuestrsize`, `_numberInt/_numberLong/_numberDouble/_numberDecimal`, `Int/safeNumberLong/numberDouble/numberInt/numberDecimal/boolean`, `binDataType/binData(len)`, `__oid/dbRefOid/dbRefNamespace`, `timestamp/timestampInc/timestampTime`, `Date/date`, `regexFlags`, `codeWScopeObject`, `toString(bool)`, array elements get positional keys, `_eoo` sentinel for default-constructed elements | `bson_compat.h` | full legacy accessor surface used by BsonUtils/HexUtils/Notifier |
+| `BSONObj`: `markAsArray()/isArray()` (Robo 3T extension), `getObjectField(std::string)` | `bson_compat.h` | BsonUtils::jsonString relies on markAsArray semantics |
+| `StringBuilder` class (stream-like string) + `operator<<` for `OID`, `BinDataType` | `bson_compat.h` | BsonUtils/JsonPrepareThread/dbshell |
+| `toHexLower(const void*, int)`, hex/binary shim fixes | `bson_compat.cpp`, `mongo/util/hex.h` | HexUtils |
+| `base64::encode(ostream&, data, len)` real implementation (+ string overload) | `mongo/util/base64.h` | was a no-op stub |
+| `pcrecpp::RE` implemented over `std::regex` with PCRE->std rewrite translation (`\1` -> `$1`) | `pcrecpp.h` | HexUtils UUID normalization, ScriptEngine statement rewriting |
+| `str::escape` real implementation | `mongo/util/str.h` | JSON string escaping |
+| `LogSeverity::toStringData()` | `mongo/logger/log_severity.h` | Logger.cpp log prefixes |
+| `HostAndPort::operator<<` | `mongo/util/net/hostandport.h` | MongoServer replica-set error message |
+| removed `Scope::getObjectField_stub_unused` stray definition | `scripting_engine_shim.cpp` | compile error |
+| `mongo::tojson` call replaced with `BSONObj::json()` | `OutputItemContentWidget.cpp` | legacy free function no longer exists |
+| `#include <sstream>` added where streams are used | `App.cpp`, `BsonUtils.cpp`, `Logger.cpp` | MSVC requires it |
+| `strtol(e.fieldName().c_str(), ...)`, DBRef via `dbRefOid()/dbRefNamespace()`, BinData via `binData(len)` | `BsonUtils.cpp` | adapted to shim API |
+| **Link fix**: `robomongo_ssh` -> `ssh` (target is `add_library(ssh ...)`; `robomongo_ssh.lib` never existed -> `LNK1181`) | `src/robomongo/CMakeLists.txt` (2 places) | link stage reached for the first time |
+
+Remaining: re-run configure+build (`20261204d` in flight) to confirm `robo3t.exe` links.
+

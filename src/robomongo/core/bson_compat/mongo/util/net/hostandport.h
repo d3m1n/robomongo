@@ -1,5 +1,6 @@
 #pragma once
 // hostandport compatibility shim
+#include <ostream>
 #include <string>
 
 namespace mongo {
@@ -19,8 +20,7 @@ public:
     bool operator<(const HostAndPort& o) const {
         if (_host != o._host) return _host < o._host;
         return _port < o._port;
-    }
-private:
+    }private:
     void splitHostAndPort(const std::string& s) {
         auto colon = s.rfind(':');
         if (colon != std::string::npos) {
@@ -33,5 +33,9 @@ private:
     std::string _host;
     int _port = 0;
 };
+
+inline std::ostream& operator<<(std::ostream& os, const HostAndPort& hp) {
+    return os << hp.toString();
+}
 
 }  // namespace mongo

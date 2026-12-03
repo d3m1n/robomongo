@@ -1,7 +1,7 @@
 # Next Actions — Robo 3T Modernization
 
-**Updated:** 2026-12-03  
-**Current Phase:** 2 — Foundation (Paused)  
+**Updated:** 2026-12-04  
+**Current Phase:** 2 — Foundation (in progress)  
 **Branch:** `checkpoint/modernization-phase-2`
 
 ---
@@ -11,10 +11,10 @@
 | # | Task | Priority | Status | Owner |
 |---|------|----------|--------|-------|
 | 0 | Tooling: `opencode2-autocontinue` loaded twice (`Duplicate plugin ID`) | Critical | **Done** (commit `70599c22`, verified via `GET /api/plugin` — 1 active instance, 0 failed) | — |
-| 1 | Fix `MongoServer.cpp` std::stringstream operator<< error | Critical | Not started | — |
-| 2 | Fix remaining MD5 API usages in `MongoCollection.cpp`, `MongoDocument.cpp`, `MongoQueryInfo.cpp` | Critical | Not started | — |
-| 3 | Verify `BSONObjBuilder::append(BSONElement)` single-arg overload | High | Not started | — |
-| 4 | Achieve clean `robo3t.exe` build (Release x64) | Critical | Not started | — |
+| 1 | Fix `MongoServer.cpp` std::stringstream operator<< error | Critical | **Done** (2026-12-04: `#include <sstream>` + shim `StringBuilder`; compiles) | — |
+| 2 | Fix remaining MD5 API usages in `MongoCollection.cpp`, `MongoDocument.cpp`, `MongoQueryInfo.cpp` | Critical | **Done** (2026-12-04: all `.cpp` in `DOMAIN/LEGACY` sets compile — 0 C-errors in build `20261204c`; MD5 shim + `digestToString` in place) | — |
+| 3 | Verify `BSONObjBuilder::append(BSONElement)` single-arg overload | High | **Done** (overload exists; `Notifier.cpp` `builder.append(id)` compiles) | — |
+| 4 | Achieve clean `robo3t.exe` build (Release x64) | Critical | **In progress** — 0 compile errors since `20261204c`; remaining failure was `LNK1181: robomongo_ssh.lib` (target is named `ssh`, fixed in CMakeLists), relink running | — |
 
 ---
 

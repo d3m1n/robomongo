@@ -1,5 +1,7 @@
 #include "robomongo/core/utils/Logger.h"
 
+#include <iostream>
+
 #include <QDir>
 #include <QMetaType>
 
@@ -41,10 +43,11 @@ namespace Robomongo
             return;
 
         // Make uniform log level strings e.g "Error: ", "Info: " etc...
-        auto logLevelStr = QString::fromStdString(level.toStringData().toString());
+        auto logLevelStr = QString::fromStdString(level.toStringData());
         if (!logLevelStr.isEmpty()) {
-            logLevelStr = logLevelStr.toLower();
-            logLevelStr[0] = logLevelStr[0].toUpper();
+            // QString::operator[] yields a QChar by value, so capitalize by
+            // rebuilding rather than assigning through the subscript.
+            logLevelStr = logLevelStr.at(0).toUpper() + logLevelStr.mid(1).toLower();
             logLevelStr += ": ";
         }
         emit printed(logLevelStr + msg.simplified(), level);

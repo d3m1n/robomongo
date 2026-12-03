@@ -1,9 +1,16 @@
 // shell_utils compatibility shim implementation
 
 #include "mongo/shell/shell_utils.h"
+#include "mongo/shell/shell_options.h"
+#include "mongo/util/net/ssl_options.h"
 #include "mongo/scripting/engine.h"
 
 namespace mongo {
+
+// Definitions for the globals declared in shim headers (the legacy driver had
+// these in libmongoclient; the shim owns them here).
+ShellGlobalParams shellGlobalParams;
+
 namespace shell_utils {
 
 std::string dbConnect;   // legacy "db = connect(...)" string

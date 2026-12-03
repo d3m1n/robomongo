@@ -31,6 +31,20 @@ public:
     bool operator==(const LogSeverity& other) const { return _severity == other._severity; }
     bool operator!=(const LogSeverity& other) const { return _severity != other._severity; }
 
+    // Legacy toStringData(): the severity's name, for log line prefixes.
+    std::string toStringData() const {
+        switch (_severity) {
+            case kSevere:  return "Severe";
+            case kError:   return "Error";
+            case kWarning: return "Warning";
+            case kInfo:    return "Info";
+            case kLog:     return "Log";
+            case kDebug:   return "Debug";
+            default:       return std::string();
+        }
+    }
+    std::string toString() const { return toStringData(); }
+
 private:
     int _severity;
 };

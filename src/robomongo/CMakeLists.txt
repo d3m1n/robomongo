@@ -203,7 +203,7 @@ endif()
 target_link_libraries(${PRODUCT_EXECUTABLE_NAME}
     PRIVATE
         robomongo_adapters          # Modern adapters library
-        robomongo_ssh               # SSH tunnel (legacy, to be replaced)
+        ssh                         # SSH tunnel helper (legacy, to be replaced)
         mongo::mongocxx_shared      # Modern MongoDB driver
         mongo::bsoncxx_shared       # BSON library
         OpenSSL::SSL
@@ -342,7 +342,7 @@ target_link_libraries(${PRODUCT_EXECUTABLE_NAME} PRIVATE
     Qt5::Svg
     ${WebEngineWidgets}
     robomongo_adapters
-    robomongo_ssh
+    ssh
     mongo::mongocxx_shared
     mongo::bsoncxx_shared
     OpenSSL::SSL
