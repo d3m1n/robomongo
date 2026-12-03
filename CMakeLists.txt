@@ -21,6 +21,8 @@ if(MSVC)
     # Suppress specific warnings from third-party headers and legacy Robo 3T code
     add_compile_options(/wd4251 /wd4275 /wd4668 /wd5026 /wd5027 /wd5039 /wd5045)
     add_compile_options(/wd4996 /wd4267 /wd4100 /wd4456 /wd4244 /wd4245 /wd4189 /wd4800)
+    # Prevent windows.h min/max macros from breaking std::numeric_limits etc.
+    add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
 
 # ============================================================================
