@@ -38,6 +38,7 @@
 | `NOMINMAX` / `WIN32_LEAN_AND_MEAN` | Applied globally | Resolves Windows/bsoncxx macro conflicts |
 | Legacy Find modules isolated | Complete | Moved to `cmake/legacy/` |
 | ADR-0002 documented | Proposed | Legacy `mongo::` BSON via wrapper shim |
+| `opencode2-autocontinue` plugin | Complete | Single auto-discovered instance (`source=local`, `status=active`); options from `.opencode/opencode2-autocontinue.json`. Duplicate `plugins` entry in `opencode.json` removed — see `agent-docs/EXECUTION-LOG.md` |
 
 ### ⚠️ In Progress (Remaining Compile Errors ~20)
 

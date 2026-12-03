@@ -10,6 +10,7 @@
 
 | # | Task | Priority | Status | Owner |
 |---|------|----------|--------|-------|
+| 0 | Tooling: `opencode2-autocontinue` loaded twice (`Duplicate plugin ID`) | Critical | **Done** (commit `70599c22`, verified via `GET /api/plugin` — 1 active instance, 0 failed) | — |
 | 1 | Fix `MongoServer.cpp` std::stringstream operator<< error | Critical | Not started | — |
 | 2 | Fix remaining MD5 API usages in `MongoCollection.cpp`, `MongoDocument.cpp`, `MongoQueryInfo.cpp` | Critical | Not started | — |
 | 3 | Verify `BSONObjBuilder::append(BSONElement)` single-arg overload | High | Not started | — |
