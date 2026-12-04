@@ -12,10 +12,10 @@
 |---|------|----------|--------|-------|
 | 0 | Tooling: `opencode2-autocontinue` loaded twice (`Duplicate plugin ID`) | Critical | **Done** (commit `70599c22`) | — |
 | 1-4 | bson shim v5 + clean `robo3t.exe` build | Critical | **Done** (`d10af8f3`, `c6fdf808`; 0 errors / link OK) | — |
-| 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | **In progress — slice 1 done** (commit `8f3410b9`): adapter compiled into `robomongo_adapters.lib`, bridge in `MongoWorker`, `LoadDatabaseNames` via adapter with legacy fallback; smoke **ALL PASS on 4.2/8.0/9.0** | — |
+| 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | **In progress — slices 1-2 done** (`8f3410b9`, `10cb630c`): bridge + `listDatabases` + `listCollections` with legacy fallback; smoke **ALL PASS on 4.2/8.0/9.0** | — |
 | 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | Not started | #4 ✅ |
 | 7 | Migrate credential storage to `DpapiCredentialStore` | High | Not started | #5 |
-| 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | **Started**: 4.2/8.0/9.0 smoke PASS (adapter CRUD); 5.0/6.0/7.0 pending same script (`build-adapter-smoke.ps1 -Uri ...`) | #5 |
+| 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | **Started**: 4.2/8.0/9.0 smoke PASS (adapter CRUD + listCollections); 5.0/6.0/7.0 pending same script (`build-adapter-smoke.ps1 -Uri ...`) | #5 |
 | 9 | Add baseline automated tests (unit + integration) | High | Smoke test added; gtest target pending | #4 ✅ |
 
 ### Next steps for #5 (adapter integration slices)
