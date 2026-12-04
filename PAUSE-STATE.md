@@ -50,12 +50,14 @@
 
 | Шаг | Статус |
 |---|---|
-| Линковка `robo3t.exe` | ✅ **Успешна** (см. «Линк-фиксы» ниже: `inline`-декларации → LNK2019, `ssh`+`ws2_32`) |
-| Коммит прогресса | ✅ `d10af8f3` (bson_compat v5) + следующий коммит |
-| Подключение `MongoAdapter` в `MongoWorker`/`MongoClient` | Следующая задача Phase 2 |
-| Подключение `ShellAdapter` в `MongoShell` | Следующая задача Phase 2 |
-| Перевод кредов на `DpapiCredentialStore` | После адаптеров |
-| Интеграционная матрица MongoDB 4.2→9.0 | После адаптеров |
+| Линковка `robo3t.exe` | ✅ **Успешна** (2.4 MB, 0 ошибок; см. «Линк-фиксы») |
+| MongoAdapter: compile + bridge + listDatabases | ✅ (commit `8f3410b9`; smoke ALL PASS 4.2/8.0/9.0) |
+| MongoAdapter: listCollections | ✅ (commit `10cb630c`) |
+| MongoAdapter: EstablishConnection server info | ✅ (commit `8bbd9550`) |
+| MongoAdapter: SshTunnel endpoint → adapter URI (снять SSH-gate) | Следующий шаг |
+| MongoAdapter: listIndexes / collection stats / write paths | Следующие шаги |
+| Интеграционная матрица MongoDB 5.0/6.0/7.0 (тот же smoke-скрипт) | Следующий шаг |
+| ShellAdapter интеграция в MongoShell | После adapter slices |
 
 ---
 
@@ -90,7 +92,7 @@ cmake --build D:\dev\robomongo-build --config Release --target robo3t 2>&1 | `
 
 - **ADR-0001**: Замена легаси MongoDB-форка на mongocxx + mongosh — **Accepted**
 - **ADR-0002**: Legacy `mongo::` BSON через wrapper-шим — **Proposed** (implementation complete; compiles and links clean)
-- **MongoAdapter bridge**: mongocxx-адаптер встроен в `robomongo_adapters.lib`, `MongoWorker` использует его для `listDatabases` с fallback на легаси; валидирован smoke-тестом на реальных серверах 4.2/8.0/9.0 — инкрементальная интеграция без замены всех операций сразу
+- **MongoAdapter bridge**: mongocxx-адаптер встроен в `robomongo_adapters.lib`; `MongoWorker` использует его для `listDatabases`, `listCollections` и server-info в EstablishConnection (fallback на легаси); валидирован smoke-тестом на реальных серверах 4.2/8.0/9.0 — инкрементальная интеграция без замены всех операций сразу
 
 ---
 
@@ -98,9 +100,9 @@ cmake --build D:\dev\robomongo-build --config Release --target robo3t 2>&1 | `
 
 ```
 70599c22 fix(tooling): remove duplicate plugin registration for opencode2-autocontinue
-11ad5d59 docs: record plugin fix in NEXT-ACTIONS and IMPLEMENTATION-STATUS
 d10af8f3 bson_compat v5: complete legacy BSONElement API surface; compile errors -> 0
 c6fdf808 build: robo3t.exe links clean (Release x64, 2.4 MB, 0 errors)
-7eec923d docs: Phase 2 build complete — robo3t.exe links clean
-(следующий коммит) adapters: MongoAdapter compiled + MongoWorker bridge; smoke ALL PASS 4.2/8.0/9.0
+8f3410b9 adapters: compile MongoAdapter into robomongo_adapters + MongoWorker bridge
+10cb630c adapters: slice 2 — LoadCollectionNames via MongoAdapter; smoke extended
+8bbd9550 adapters: slice 2b — EstablishConnection server info via MongoAdapter
 ```
