@@ -1,0 +1,124 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    - cron: '0 0 * * 1'
+
+jobs:
+  build-test:
+    name: Build and Test
+    runs-on: windows-latest
+    timeout-minutes: 60
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+    
+    - name: Install vcpkg
+      uses: microsoft/setup-vcpkg@v1
+      with:
+        version: latest
+        status: none
+    
+    - name: Install dependencies
+      run: |
+        .\vcpkg\install --x64-windows --recurse
+    
+    - name: Configure CMake
+      run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 ^
+        -DCMAKE_TOOLCHAIN_FILE=D:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake ^
+        -DCMAKE_BUILD_TYPE=Release
+    
+    - name: Build
+      run: cmake --build build --config Release
+    
+    - name: Run unit tests
+      run: |
+        cmake --build build --config Release --target robo_unit_tests
+        ctest --test-dir build --output-on-failure -C Release
+    
+  packaging:
+    name: Packaging
+    needs: build-test
+    runs-on: windows-latest
+    if: github.event_name != 'pull_request'
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+    
+    - name: Install vcpkg
+      uses: microsoft/setup-vcpkg@v1
+      with:
+        version: latest
+        status: none
+    
+    - name: Configure CMake
+      run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 ^
+        -DCMAKE_TOOLCHAIN_FILE=D:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake ^
+        -DCMAKE_BUILD_TYPE=Release
+    
+    - name: Build
+      run: cmake --build build --config Release
+    
+    - name: Install NSIS
+      run: choco install nsis -y --no-prompt
+    
+    - name: Build NSIS installer
+      run: cmake --build build --config Release --target robo3t
+    
+    - name: Create ZIP package
+      run: |
+        mkdir -p package
+        copy build\robo3t.exe package\
+        copy cpack_nsis_script.iss package\
+        7z a -tzip package\Robo3T-${{ github.version }}-Windows-x64.zip build\robo3t.exe cpack_nsis_script.iss
+    
+  sbom-license:
+    name: SBOM and License Report
+    runs-on: windows-latest
+    needs: build-test
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+    
+    - name: Generate SBOM
+      run: |
+        echo "Generating SBOM..."
+        .\vcpkg\list-packages -o plain > sbom_packages.txt
+        echo "Generated package list"
+    
+    - name: Generate license report
+      run: |
+        .\vcpkg\license -o plain > licenses.txt
+        echo "Generated license report"
+    
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: sbom-license-report
+        path: |
+          sbom_packages.txt
+          licenses.txt
+
+deploy:
+    name: Deploy
+    needs: sbom-license
+    runs-on: windows-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+    - name: Download artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: sbom-license-report
+    
+    - name: Publish release notes
+      run: |
+        echo "Creating release notes from SBOM and license data"
+        cat sbom_packages.txt licenses.txt > release_notes.txt
+        echo "Release notes generated"
+name: Pipeline
