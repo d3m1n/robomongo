@@ -56,3 +56,13 @@ install(TARGETS robomongo_adapters
     LIBRARY DESTINATION bin
     RUNTIME DESTINATION bin
 )
+
+# Copy mongosh bridge script to the adapter build directory for ShellAdapter
+add_custom_command(
+    TARGET robomongo_adapters POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:robomongo_adapters>/bridge
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_SOURCE_DIR}/poc/mongosh-ipc/bridge/bridge.js
+        $<TARGET_FILE_DIR:robomongo_adapters>/bridge/bridge.js
+    COMMENT "Copy mongosh IPC bridge script to adapter lib dir"
+)

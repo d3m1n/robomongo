@@ -34,18 +34,22 @@ ShellAdapter::~ShellAdapter() {
 std::string ShellAdapter::findBridgeScriptPath() const {
     // Search order:
     // 1. App directory / bridge / bridge.js
-    // 2. Source root / poc / mongosh-ipc / bridge / bridge.js
-    // 3. Current working directory / bridge / bridge.js
-    
+    // 2. App directory / ../core/adapters/bridge / bridge.js (library build dir)
+    // 3. Source root / poc / mongosh-ipc / bridge / bridge.js
+    // 4. Current working directory / poc / mongosh-ipc / bridge / bridge.js
+
     QString appDir = QCoreApplication::applicationDirPath();
     QString p1 = appDir + "/bridge/bridge.js";
     if (QFileInfo::exists(p1)) return p1.toStdString();
 
-    QString p2 = appDir + "/../../poc/mongosh-ipc/bridge/bridge.js";
+    QString p2 = appDir + "/../core/adapters/bridge/bridge.js";
     if (QFileInfo::exists(p2)) return QFileInfo(p2).canonicalFilePath().toStdString();
 
-    QString p3 = QDir::currentPath() + "/poc/mongosh-ipc/bridge/bridge.js";
+    QString p3 = appDir + "/../../poc/mongosh-ipc/bridge/bridge.js";
     if (QFileInfo::exists(p3)) return QFileInfo(p3).canonicalFilePath().toStdString();
+
+    QString p4 = QDir::currentPath() + "/poc/mongosh-ipc/bridge/bridge.js";
+    if (QFileInfo::exists(p4)) return QFileInfo(p4).canonicalFilePath().toStdString();
 
     return "poc/mongosh-ipc/bridge/bridge.js";
 }
@@ -116,7 +120,33 @@ Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& par
         }
     });
 
-    sp->process->start(program, args);
+    // mongosh needs to run from its installation directory to find its modules.
+    // When using "node" with mongosh.js, we need the mongosh module directory.
+    // When using mongosh directly, it's the mongosh executable's directory.
+    QString mongoshDir;
+    if (_mongoshPath == "node" && !_mongoshArgs.empty()) {
+        // When using node with mongosh.js as first arg, the working directory
+        // should be the mongosh package directory.
+        QString firstArg = QString::fromStdString(_mongoshArgs[0]);
+        int lastSlash = firstArg.lastIndexOf('/');
+        if (lastSlash == -1) lastSlash = firstArg.lastIndexOf('\\');
+        if (lastSlash != -1) {
+            mongoshDir = firstArg.left(lastSlash);
+        } else {
+            mongoshDir = "C:/Program Files/nodejs/node_modules/mongosh";
+        }
+    } else {
+        // Direct mongosh executable - use its directory
+        QString mongoshPath = QString::fromStdString(_mongoshPath);
+        int lastSlash = mongoshPath.lastIndexOf('/');
+        if (lastSlash == -1) lastSlash = mongoshPath.lastIndexOf('\\');
+        if (lastSlash != -1) {
+            mongoshDir = mongoshPath.left(lastSlash);
+        } else {
+            mongoshDir = "C:/Program Files/nodejs/node_modules/mongosh";
+        }
+    }
+    sp->process->setWorkingDirectory(mongoshDir);
     if (!sp->process->waitForStarted(5000)) {
         return Result<ShellSessionId>::failure("Failed to start mongosh process: " + sp->process->errorString().toStdString());
     }
@@ -341,7 +371,8 @@ void ShellAdapter::handleProcessOutput(SessionProcess& proc, const std::string& 
         std::string sysJson = line.substr(4);
         try {
             auto j = json::parse(sysJson);
-            if (j.value("op", "") == "ready") {
+            // The ready frame uses "type": "ready", not "op": "ready".
+            if (j.value("type", "") == "ready") {
                 proc.pendingResponse = sysJson;
                 proc.responseReady = true;
                 proc.cv.notify_all();

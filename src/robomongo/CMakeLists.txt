@@ -253,6 +253,16 @@ elseif(SYSTEM_LINUX)
         OUTPUT_NAME "${PRODUCT_EXECUTABLE_NAME}")
 endif()
 
+# Copy mongosh bridge script to the robo3t executable directory for ShellAdapter
+add_custom_command(
+    TARGET ${PRODUCT_EXECUTABLE_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:${PRODUCT_EXECUTABLE_NAME}>/bridge
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_SOURCE_DIR}/poc/mongosh-ipc/bridge/bridge.js
+        $<TARGET_FILE_DIR:${PRODUCT_EXECUTABLE_NAME}>/bridge/bridge.js
+    COMMENT "Copy mongosh IPC bridge script to robo3t exe dir"
+)
+
 # ============================================================================
 # Compile definitions (injected branding)
 # ============================================================================
