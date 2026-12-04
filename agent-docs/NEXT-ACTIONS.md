@@ -15,7 +15,7 @@
 | 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | **In progress — slices 1-2 done** (`8f3410b9`, `10cb630c`): bridge + `listDatabases` + `listCollections` with legacy fallback; smoke **ALL PASS on 4.2/8.0/9.0** | — |
 | 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | Not started | #4 ✅ |
 | 7 | Migrate credential storage to `DpapiCredentialStore` | High | Not started | #5 |
-| 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | **Started**: 4.2/8.0/9.0 smoke PASS (adapter CRUD + listCollections); 5.0/6.0/7.0 pending same script (`build-adapter-smoke.ps1 -Uri ...`) | #5 |
+| 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | **Done for adapter smoke scope** (2026-12-04): CRUD + listCollections **ALL PASS on 4.2 / 5.0 / 6.0 / 7.0 / 8.0 / 9.0** (containers `rmg-smoke-42/50/60/70/80/90`); GUI-level E2E and replica-set/auth-matrix remain for later phases | #5 |
 | 9 | Add baseline automated tests (unit + integration) | High | Smoke test added; gtest target pending | #4 ✅ |
 
 ### Next steps for #5 (adapter integration slices)
