@@ -97,6 +97,56 @@ elseif(SYSTEM_LINUX)
         DESTINATION ${lib_dir})         
 endif()
 
+# Install vcpkg runtime DLLs for the application's dependency closure.
+#
+# The list is the transitive DLL closure of robo3t.exe (verified with
+# dumpbin /dependents, 2026-12-04):
+#   robo3t.exe -> mongocxx1-v1-rhi-md, bsoncxx1-v1-rhi-md, libssh2
+#   mongocxx1-v1-rhi-md -> mongoc2, bson2, bsoncxx1-v1-rhi-md
+#   mongoc2 -> bson2, libssl-3-x64, libcrypto-3-x64, libz, utf8proc
+#   libssh2 -> libz
+#   Qt5Gui -> harfbuzz, libpng16, md4c, libz
+#   harfbuzz -> freetype ; freetype -> libz, bz2, libpng16, brotlidec
+#   brotlidec -> brotlicommon
+# libssl/libcrypto are handled by the OpenSSL rule above; Qt5* by install_qt_lib.
+# Keep this list in sync when dependencies change; a missing DLL here means
+# robo3t.exe cannot start from the staged/packaged tree.
+if(SYSTEM_WINDOWS)
+    set(_VCPKG_RUNTIME_DLLS
+        mongocxx1-v1-rhi-md.dll
+        bsoncxx1-v1-rhi-md.dll
+        mongoc2.dll
+        bson2.dll
+        libssh2.dll
+        libz.dll
+        utf8proc.dll
+        harfbuzz.dll
+        libpng16.dll
+        md4c.dll
+        freetype.dll
+        bz2.dll
+        brotlidec.dll
+        brotlicommon.dll
+    )
+    set(_VCPKG_RUNTIME_FILES)
+    foreach(_dll IN LISTS _VCPKG_RUNTIME_DLLS)
+        set(_candidate "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin/${_dll}")
+        if(EXISTS "${_candidate}")
+            list(APPEND _VCPKG_RUNTIME_FILES "${_candidate}")
+        else()
+            message(WARNING "vcpkg runtime DLL not found (staged install will not start): ${_candidate}")
+        endif()
+    endforeach()
+    if(_VCPKG_RUNTIME_FILES)
+        install(FILES ${_VCPKG_RUNTIME_FILES} DESTINATION ${bin_dir})
+    endif()
+
+    # mongosh IPC bridge script (ShellAdapter searches <app>/bridge/bridge.js)
+    install(
+        FILES "${CMAKE_SOURCE_DIR}/poc/mongosh-ipc/bridge/bridge.js"
+        DESTINATION "${bin_dir}/bridge")
+endif()
+
 # Install binary
 install(
     TARGETS ${PRODUCT_EXECUTABLE_NAME}
