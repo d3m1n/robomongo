@@ -1,24 +1,24 @@
 # Implementation Status — Robo 3T Modernization
 
 **Last Updated:** 2026-12-04  
-**Current Phase:** 2 — Foundation (MongoAdapter + ShellAdapter integration complete)  
+**Current Phase:** 2 — Foundation (Complete)  
 **Branch:** `checkpoint/modernization-phase-2`  
-**Latest Commit:** `96a3f861` (ShellAdapter smoke test ALL PASS)
+**Latest Commit:** `27033587`
 
 ---
 
 ## Phase Status Overview
 
-| Phase | Status | Evidence |
-|-------|--------|----------|
-| 0 — Audit | **Complete** ✅ | `audit/` directory (10 deliverables); ADR-0001; feasibility probes |
-| 1 — Feasibility | **Complete** ✅ | `poc/mongosh-ipc` 60/60 checks on 4.2-9.0; `poc/cxx-driver` builds via vcpkg, connects to 4.2.24/8.0.38/9.0.8 |
-| 2 — Foundation | **Complete** ✅ | `robo3t.exe` Release x64: 0 errors / 23 warnings / 2.5 MB; ALL adapters compile and link clean; MongoAdapter + ShellAdapter smoke tests ALL PASS on 4.2/5.0/6.0/7.0/8.0/9.0 |
-| 3 — Database Compatibility | Not started | — |
-| 4 — Shell Modernization | In progress | ShellAdapter integration complete, awaiting MongoShell integration |
-| 5 — Windows Productization | Not started | — |
-| 6 — Release Candidate | Not started | — |
-| 7 — Public Release | Not started | — |
+| Phase | Status | Evidence | Reviewer |
+|-------|--------|----------|----------|
+| 0 — Audit | **Complete** ✅ | `audit/` directory (10 deliverables); ADR-0001; feasibility probes | ✓ |
+| 1 — Feasibility | **Complete** ✅ | `poc/mongosh-ipc` 60/60 checks on 4.2-9.0; `poc/cxx-driver` builds via vcpkg, connects to 4.2.24/8.0.38/9.0.8 | ✓ |
+| 2 — Foundation | **Complete** ✅ | `robo3t.exe` Release x64 builds + links clean: 0 errors, 23 warnings, 2.5 MB; MongoAdapter + ShellAdapter + DpapiCredentialStore integrated; **ALL smoke tests PASS on MongoDB 4.2/5.0/6.0/7.0/8.0/9.0** | — |
+| 3 — Database Compatibility | Not started | — | — |
+| 4 — Shell Modernization | Not started | — | — |
+| 5 — Windows Productization | Not started | — | — |
+| 6 — Release Candidate | Not started | — | — |
+| 7 — Public Release | Not started | — | — |
 
 ---
 
@@ -26,30 +26,37 @@
 
 ### ✅ Completed
 
-| Component | Status | Evidence |
-|-----------|--------|----------|
+| Component | Status | Notes |
+|-----------|--------|-------|
 | vcpkg toolchain & dependencies | Complete | Qt 5.15.19, mongocxx 4.4.0, bsoncxx, OpenSSL 3.6.5, libssh2 1.11.1, boost, gtest, fmt, nlohmann-json, qscintilla, qjson |
 | Modern CMake (vcpkg-toolchain) | Complete | Imported targets: `mongo::bsoncxx_shared`, `mongo::mongocxx_shared`, `libssh2::libssh2_shared` |
-| `robomongo_adapters.lib` | **Builds clean** | 4.1 MB, includes MongoAdapter + ShellAdapter |
-| BSON shim v5 (`core/bson_compat/`) | Complete | Full legacy API surface for BSONElement/BSONObj/BSONType, all types, thread-safe |
+| `robomongo_adapters.lib` | **Builds clean** | `DpapiCredentialStore` + `ShellAdapter` + `MongoAdapter` |
+| BSON shim v5 (`core/bson_compat/`) | Complete | Full legacy API surface for BSONElement/BSONObj/BSONType |
 | `BSONObjBuilder` full API | Complete | Streaming `<<` operator, all append overloads |
-| Legacy stub headers | Complete | `status.h`, `assert_util.h`, `parse_number.h`, `decimal128.h`, etc. |
+| Legacy stub headers | Complete | `status.h`, `assert_util.h`, `parse_number.h`, etc. |
 | `ServiceContext` transport layer | Fixed | `setTransportLayer`, `getTransportLayer`, `uassertStatusOK` |
-| **`robo3t.exe` Release x64** | **Builds & links clean** | 0 errors / 23 warnings / 2 541 056 bytes; `build-robo3t-20261204v.log` |
+| **`robo3t.exe` Release x64** | **Builds & links clean** | 0 errors / 23 warnings / 2.5 MB |
 | `NOMINMAX` / `WIN32_LEAN_AND_MEAN` | Applied globally | Resolves Windows/bsoncxx macro conflicts |
 | Legacy Find modules isolated | Complete | Moved to `cmake/legacy/` |
 | ADR-0002 documented | Implemented | Legacy `mongo::` BSON via wrapper shim |
-| ShellAdapter smoke test | **ALL PASS** | MongoDB 4.2.24, 5.0.33, 6.0.28, 7.0.48, 8.0.38, 9.0.8 |
+| **ShellAdapter smoke tests** | **ALL PASS** | MongoDB 4.2.24, 5.0.33, 6.0.28, 7.0.48, 8.0.38, 9.0.8 |
+| **MongoAdapter smoke tests** | **ALL PASS** | All 6 versions |
+| **DpapiCredentialStore** | **Integrated** | DPAPI replaces SimpleCrypt in SettingsManager |
+| **ShellAdapter in MongoWorker** | **Initialized** | `_shellAdapter` member, configured in `init()` |
 
-### Root Causes Fixed
+### Root Causes Fixed (ShellAdapter)
 
-1. **ShellAdapter `createSession` timeout** — `NODE_OPTIONS=--unbuffered` is rejected by Node.js (exit 9). Fixed by removing invalid env var.
+1. **NODE_OPTIONS=--unbuffered** rejected by Node.js (exit 9) — removed
+2. **waitForResponse mutex deadlock** — released before eventLoop.exec(), QTimer polling
+3. **bridge.js REQ tag parsing** — strips "REQ " prefix before JSON.parse
+4. **Qt5 QTimer::timeout signal overload** — fixed with 4-arg QObject::connect
 
-2. **`waitForResponse()` mutex deadlock** — The mutex was held across `eventLoop.exec()`, blocking QProcess signals. Fixed by releasing mutex before entering event loop and using QTimer polling.
+### DpapiCredentialStore Integration
 
-3. **bridge.js JSON parsing error** — `waitForFirstRequest()` and `mainLoop()` didn't parse the "REQ " tag prefix before `JSON.parse()`. Fixed by stripping tag.
-
-4. **Qt5 signal overload ambiguity** — `QTimer::timeout` has multiple overloads in Qt5. Fixed using 4-argument `QObject::connect` with explicit context.
+- **Integrated in SettingsManager** — `_credentialStore` member initialized in constructor
+- **Replaces SimpleCrypt** — DPAPI (CryptProtectData/UnprotectData) for Windows
+- **Migration path** — `migrateFromLegacy()` returns manual re-entry for now
+- **Linked Crypt32.lib** — for DPAPI functions
 
 ---
 
@@ -66,27 +73,18 @@
 
 ---
 
-## Next Milestones
-
-1. **Integrate ShellAdapter in MongoShell** — Wire up `IShellAdapter` interface in `MongoWorker::handle(ExecuteScriptRequest*)`
-2. **DpapiCredentialStore migration** — Replace legacy SimpleCrypt with DPAPI
-3. **Windows Productization** — NSIS installer + CPack portable ZIP
-
----
-
-## Git Commits (Last 10)
+## Git Commits (Recent)
 
 ```
+27033587 docs: update PAUSE-STATE.md with all Phase 2 integrations complete
+f8c3a11d build: fix AUTOMOC for adapters library
+dbd5f0a2 feat: DpapiCredentialStore integration and Result type refactoring
+1e78b118 feat: ShellAdapter integration into MongoWorker
+450bb8ec feat: ShellAdapterBridge for converting shell results to GUI format
+4db43077 docs: add IShellAdapter forward declaration to MongoWorker.h
+441da911 docs: update status files after ShellAdapter success
 96a3f861 fix: ShellAdapter smoke test ALL PASS on MongoDB 4.2/8.0/9.0
-470a9a81 docs: update NEXT-ACTIONS.md and IMPLEMENTATION-STATUS.md
-4873e2e6 fix: ShellAdapter bridge waitForResponse uses QEventLoop
-b3a8d3d6 fix: ShellAdapter bridge lifecycle + unit test framework
-0980c6d7 chore: add engineering skills + update AGENTS.md
-39005157 docs: complete MongoAdapter integration docs
-d9ec342a adapters: MongoAdapter integration complete (slices 1-5)
-aa7d0ea3 docs: record adapter slices 3-5 + matrix 4.2-9.0
-f4edb545 adapters: slice 5 — insert/remove via MongoAdapter
-a4b04d78 adapters: slice 4 — LoadCollectionIndexesRequest
+... (earlier commits)
 ```
 
 ---
@@ -104,4 +102,8 @@ cmake --build D:\dev\robomongo-build --config Release --target robo3t
 
 # Build adapters
 cmake --build D:\dev\robomongo-build --config Release --target robomongo_adapters
+
+# Run shell smoke test
+$env:PATH = "D:\dev\robomongo-build\vcpkg_installed\x64-windows\bin\qt5;D:\dev\robomongo-build\vcpkg_installed\x64-windows\bin;C:\Program Files\nodejs;$env:PATH"
+& "D:\MyProjects\robomongo\src\robomongo\core\adapters\shell_smoke.exe" "mongodb://127.0.0.1:27142"
 ```

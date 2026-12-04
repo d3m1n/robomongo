@@ -284,51 +284,35 @@ Fixes after `d10af8f3`:
 | Change | `handle(InsertDocumentRequest)`: plain inserts through `adapter->insertOne()`; overwrite (`saveDocument`, upsert by `_id`) stays legacy (adapter lacks an upsert helper); `handle(RemoveDocumentRequest)`: `deleteOne`/`deleteMany` by remove count; both fall back to legacy with a warning log |
 | Validation | Adapter smoke re-run ALL PASS on all six server versions; scratch DBs dropped; `robo3t.exe` links clean — 2 541 056 bytes, `BUILD_EXIT=0` (`build-robo3t-20261204t.log`) |
 | Commit | `f4edb545` |
-
 ---
 
-## Phase 2 — ShellAdapter Integration (2026-12-04) ✓
+## DpapiCredentialStore & Result Type Refactoring (2026-12-04) ✓
 
-### Root Causes Investigated & Fixed
+### Result Type Refactoring
+- **Problem**: Each adapter (`IMongoAdapter`, `IShellAdapter`, `ICredentialStore`) had its own `Result<T>` template in the same namespace, causing conflicts.
+- **Solution**: Extracted common `Result<T>` template to `src/robomongo/core/adapters/Result.h`
+- **Updated headers**: `IMongoAdapter.h`, `IShellAdapter.h`, `ICredentialStore.h` now include `Result.h`
+- **Build system**: Added `Result.h` to `ADAPTER_SOURCES` in `CMakeLists.txt`
 
-1. **ShellAdapter `createSession` timeout**
-   - **Symptom**: Smoke test failed with "Timed out waiting for response from mongosh process"
-   - **Evidence**: `shell_adapter_debug.log` showed process started (PID 20824) but no "SYS ready" frame received
-   - **Root Cause**: `NODE_OPTIONS=--unbuffered` is rejected by Node.js 22.x (exit code 9), killing bridge before SYS ready
-   - **Fix**: Removed `NODE_OPTIONS` injection from ShellAdapter.cpp; node pipes are already unbuffered at fd level
+### DpapiCredentialStore Integration
+- **Added to SettingsManager**: `_credentialStore` member (`unique_ptr<ICredentialStore>`) initialized in `SettingsManager` constructor
+- **Replaces SimpleCrypt**: Uses Windows DPAPI (`CryptProtectData`/`CryptUnprotectData`) for secure credential storage
+- **Linked Crypt32.lib**: Added to `robomongo_adapters` target for DPAPI functions
+- **Legacy migration**: `migrateFromLegacy()` returns manual re-entry for now (SimpleCrypt format not fully automated)
 
-2. **`waitForResponse()` mutex deadlock**
-   - **Symptom**: process started, buffer empty, no stdout data delivered
-   - **Evidence**: QProcess signals not delivered when mutex held across blocking `eventLoop.exec()`
-   - **Root Cause**: `std::unique_lock<std::mutex> lock(proc.mutex)` held during entire waitForResponse, including event loop
-   - **Fix**: Reset response state under lock, then release before entering event loop; use QTimer polling with 4-arg connect
-
-3. **bridge.js JSON parsing error**
-   - **Symptom**: "malformed request frame" errors in stdout
-   - **Evidence**: `RES {"id":1,...ok":false,"error":{"category":"serialization"...}` 
-   - **Root Cause**: bridge.js `waitForFirstRequest()` and `mainLoop()` called `JSON.parse(trimmed)` on "REQ {...}" lines
-   - **Fix**: Added check for "REQ " prefix before parsing; parse `trimmed.slice(4)`
-
-4. **Qt5 signal overload ambiguity**
-   - **Symptom**: `QObject::connect` template errors for `QTimer::timeout`
-   - **Root Cause**: `timeout()` has overloads: `void()` and `void(int)`; 2-arg connect ambiguous
-   - **Fix**: Use 4-arg connect: `QObject::connect(&pollTimer, &QTimer::timeout, &eventLoop, [&]() { ... })`
+### AUTOMOC Fix for Adapters Library
+- **Problem**: `ShellAdapter` (QObject-derived) needed moc generation; `CMAKE_AUTOMOC` was OFF in `RobomongoCMakeDefaults.cmake`
+- **Fix**: Enabled `CMAKE_AUTOMOC ON`, `CMAKE_AUTORCC ON`, `CMAKE_AUTOUIC ON` in `adapters/CMakeLists.txt`
+- **Result**: moc generated at build time, LNK2001 errors for `metaObject`/`qt_metacast`/`qt_metacall` resolved
 
 ### Build Commands
 
 ```powershell
 # Recompile adapters
 cmake --build D:\dev\robomongo-build --config Release --target robomongo_adapters
-
-# Rebuild smoke test
-. D:\MyProjects\robomongo\build-scripts\setup-msvc.ps1
-cl.exe /nologo /std:c++17 /EHsc /MD /utf-8 `
-    /I "D:\MyProjects\robomongo\src\robomongo\core\adapters" `
-    /I "D:\dev\robomongo-build\vcpkg_installed\x64-windows\include" `
-    ...
 ```
 
-### Smoke Test Results
+### Smoke Test Results (All Versions)
 
 ```
 MongoDB 4.2.24: ALL PASS (11/11)
