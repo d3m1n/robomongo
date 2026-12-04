@@ -1,6 +1,11 @@
 #Adapters library
 cmake_minimum_required(VERSION 3.17)
 
+# Enable Qt meta-object compiler for this target
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTOUIC ON)
+
 set(ADAPTER_SOURCES
     Result.h
     IMongoAdapter.h
