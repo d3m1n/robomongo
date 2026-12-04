@@ -2,6 +2,7 @@
 cmake_minimum_required(VERSION 3.17)
 
 set(ADAPTER_SOURCES
+    Result.h
     IMongoAdapter.h
     MongoAdapter.h
     MongoAdapter.cpp

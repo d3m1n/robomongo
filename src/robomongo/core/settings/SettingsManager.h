@@ -7,8 +7,10 @@
 
 #include <vector>
 #include <cstdlib>
+#include <memory>
 
 #include "robomongo/core/Enums.h"
+#include "robomongo/core/adapters/ICredentialStore.h"
 
 namespace Robomongo
 {
@@ -244,6 +246,11 @@ namespace Robomongo
 
         // Various cache data
         QMap<QString, QVariant> _cacheData;
+
+        /**
+         * @brief DPAPI credential store (replaces legacy SimpleCrypt)
+         */
+        std::unique_ptr<robomongo::adapters::ICredentialStore> _credentialStore;
 
         /**
          * @brief List of connections

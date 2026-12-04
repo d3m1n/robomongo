@@ -4,9 +4,10 @@
 #include <QMutex>
 #include <unordered_set>
 
-#include <mongo/client/dbclient_rs.h> 
+#include <mongo/client/dbclient_rs.h>
 
 #include "robomongo/core/events/MongoEvents.h"
+#include "robomongo/core/adapters/ShellAdapter.h"
 
 QT_BEGIN_NAMESPACE
 class QThread;

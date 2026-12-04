@@ -22,6 +22,7 @@
 #include "robomongo/utils/common.h"
 #include "robomongo/utils/qzip/qzipreader_p.h"
 #include "robomongo/utils/RoboCrypt.h"
+#include "robomongo/core/adapters/DpapiCredentialStore.h"
 
 namespace Robomongo
 {
@@ -116,6 +117,14 @@ namespace Robomongo
     {
         if (!QDir().mkpath(ConfigDir))
             LOG_MSG("ERROR: Could not create settings path: " + ConfigDir, mongo::logger::LogSeverity::Error());
+
+        // Initialize DPAPI credential store (replaces legacy SimpleCrypt)
+        auto credentialStore = std::make_unique<robomongo::adapters::DpapiCredentialStore>();
+        auto initResult = credentialStore->initialize();
+        if (!initResult.ok) {
+            LOG_MSG("WARNING: Failed to initialize DPAPI credential store: " + initResult.error, mongo::logger::LogSeverity::Warning());
+        }
+        _credentialStore = std::move(credentialStore);
 
         RoboCrypt::initKey();
         if (!load()) {  // if load fails (probably due to non-existing config. file or directory)

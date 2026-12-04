@@ -12,6 +12,8 @@
 #include <bsoncxx/document/view.hpp>
 #include <bsoncxx/document/value.hpp>
 
+#include "Result.h"
+
 namespace robomongo {
 namespace adapters {
 
@@ -20,37 +22,6 @@ struct ShellSession;
 struct ShellExecuteOptions;
 struct ShellExecuteResult;
 struct ShellOutput;
-
-// Result type for fallible operations
-template <typename T>
-struct Result {
-    bool ok = false;
-    std::optional<T> value;
-    std::string error;
-    std::string errorCategory;
-    int errorCode = 0;
-    std::string errorCodeName;
-
-    static Result<T> success(T v) { Result r; r.ok = true; r.value = std::move(v); return r; }
-    static Result<T> failure(std::string msg, std::string cat = "unknown", int code = 0, std::string codeName = "") {
-        Result r; r.ok = false; r.error = std::move(msg); r.errorCategory = std::move(cat); r.errorCode = code; r.errorCodeName = std::move(codeName); return r;
-    }
-};
-
-// Result<void> specialization
-template <>
-struct Result<void> {
-    bool ok = false;
-    std::string error;
-    std::string errorCategory;
-    int errorCode = 0;
-    std::string errorCodeName;
-
-    static Result<void> success() { Result r; r.ok = true; return r; }
-    static Result<void> failure(std::string msg, std::string cat = "unknown", int code = 0, std::string codeName = "") {
-        Result r; r.ok = false; r.error = std::move(msg); r.errorCategory = std::move(cat); r.errorCode = code; r.errorCodeName = std::move(codeName); return r;
-    }
-};
 
 // Shell session identifier
 using ShellSessionId = std::uint64_t;
