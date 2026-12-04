@@ -481,6 +481,31 @@ split). ZIP now uses the default relative prefix (portable layout).
 
 ---
 
+## Session addendum: first-run upgrade-scenario experiment (2026-12-04, late)
+
+Attempted to complete the first-run loop programmatically (EULA acceptance):
+- Direct key injection into the EULA window (PostMessage WM_KEYDOWN/CHAR/UP,
+  then AppActivate + SendKeys): two approaches, no effect — Qt focus chain
+  ignores synthetic keys without real foreground input. Conclusion: EULA
+  acceptance requires human interaction -> stays in task #25 (test plan 16,
+  scenario A2).
+- Upgrade-scenario experiment (pre-seeded config
+  `{"acceptedEulaVersions": ["2.0.0"], "loadMongoRcJs": false}` in
+  ~/.3T/robo-3t/2.0/robo3t.json):
+  - UTF-8 BOM variant: process exited by itself with code 0, no windows
+    observed. Root cause NOT established (BOM rejection by
+    QJsonDocument::fromJson is a hypothesis only).
+  - BOM-free re-test blocked: robo3t.exe temporarily absent from the build
+    tree — the parallel session was linking its LogSink build at that moment
+    (map/pdb present, exe being relinked).
+- Resume steps when the parallel session's logging work lands and the tree
+  is green again: rebuild, confirm launch (window handle), then re-run the
+  upgrade scenario (BOM-free config) and the fresh first-run; compare
+  behavior with startup logs (the new logging makes startup diagnostics
+  observable). Update 16-MANUAL-TEST-PLAN.md scenario A results.
+
+---
+
 ## Session: Draft Release v2.0.0-rc.1 created on GitHub (2026-12-04, final)
 
 - Branch `checkpoint/modernization-phase-2` pushed to origin (was local-only;
