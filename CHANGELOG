@@ -2,6 +2,22 @@
 Download latest version: 
 https://robomongo.org/download
 
+Robo 3T 2.0.0 (Dec/2026)
+  New Features:
+  - Modernized MongoDB stack: official MongoDB C++ driver (mongocxx);
+    MongoDB Server 4.2 through 9.0 supported (integration-tested against
+    4.2.24, 5.0.33, 6.0.28, 7.0.48, 8.0.38, 9.0.8)
+  - Script execution runs on real mongosh via an IPC bridge: accurate
+    results for modern shell syntax, stop-script no longer destroys other
+    shell sessions (interrupt + transparent session restart), fast failure
+    reporting when the shell process dies, clear startup diagnostics
+  - Windows credential storage hardened: DPAPI replaces the legacy XOR
+    obfuscation; legacy connection settings (0.8.5+) are loaded, saved
+    passwords must be re-entered once after upgrading
+  - Official Windows installer (NSIS) and portable ZIP packaging
+  - SPDX 2.3 software bill of materials and third-party license notices
+    shipped with every build
+
 Robo 3T 1.4.4 (Aug/2021)
   New Features:
   - Support for Standard Connection String Format (Mongo URI)
