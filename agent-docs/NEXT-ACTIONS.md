@@ -80,7 +80,7 @@ Evidence: `shell_adapter_smoke.cpp` extended (17 new/categorized checks) — RED
 | 25 | Manual exploratory testing | High | Not started |
 | 26 | Triage all defects | Critical | Not started |
 | 27 | Prepare changelog, release notes, checksums, notices | High | **Done locally** — CHANGELOG 2.0.0 entry added; `build-scripts/prepare-release.ps1` assembles RELEASE-NOTES.md (changelog entry, tested MongoDB versions, SBOM summary, SHA-256 table, known limitations) + SHA256SUMS.txt from verified artifacts; notices shipped since Task 23. Artifacts regenerated for final ZIP (39.2 MB). GitHub Draft Release itself = task 28, needs user |
-| 28 | Create GitHub Draft Release | Critical | Not started |
+| 28 | Create GitHub Draft Release | Critical | **Draft created (2026-12-04)** — private draft at https://github.com/d3m1n/robomongo/releases/tag/untagged-162c18af457e9adf4aba (tag `v2.0.0-rc.1` on publish, target branch `checkpoint/modernization-phase-2`, pushed to origin). Assets: Robo3T-2.0.0-win64.zip (39.2 MB), SBOM.spdx.json, THIRD-PARTY-NOTICES.txt, packages.txt, SHA256SUMS.txt. Notes carry honest RC status + remaining-gates checklist (clean VM, NSIS, CI run, triage, maintainer approval). Do not publish without explicit user authorization |
 
 ---
 

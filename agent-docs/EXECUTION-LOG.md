@@ -458,3 +458,31 @@ split). ZIP now uses the default relative prefix (portable layout).
 
 ### Commits
 - `670868fc` test/build: Task 36 CI MongoDB strategy
+
+---
+
+## Session: Draft Release v2.0.0-rc.1 created on GitHub (2026-12-04, final)
+
+- Branch `checkpoint/modernization-phase-2` pushed to origin (was local-only;
+  required as the draft target; new branch, no force).
+- Private draft release created: tag `v2.0.0-rc.1` (publishes on approval),
+  target commit `13857d95` (product code identical to `8514a9ce` - later
+  commits are tests/scripts/docs only).
+- Assets uploaded (verified via gh release view, isDraft=true):
+  Robo3T-2.0.0-win64.zip (39.2 MB, sha256 13d28047...),
+  SBOM.spdx.json (206 packages), THIRD-PARTY-NOTICES.txt (668 KB),
+  packages.txt, SHA256SUMS.txt.
+- Notes = release/rc/GITHUB-RELEASE-NOTES.md: honest RC status with a
+  remaining-gates checklist (clean VM, NSIS evidence, first CI run, triage,
+  maintainer approval). Draft stays private; publication requires explicit
+  user authorization.
+- Parallel-session LogSink work still uncommitted in the tree at this point;
+  when it lands, rebuild + re-run the closure verifier + refresh draft assets
+  (gh release upload --clobber).
+
+### Remaining gates (all external)
+1. Clean Windows 10/11 VM pass (task 21).
+2. NSIS installer evidence via CI (no local makensis).
+3. First CI run validation: mongodb-smoke containers, SBOM job, packaging.
+4. Manual exploratory testing + defect triage (tasks 25/26).
+5. User review of the draft -> explicit publish authorization (task 29).
