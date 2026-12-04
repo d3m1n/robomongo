@@ -398,18 +398,24 @@ namespace Robomongo
                 params.tlsCRLFile = ssl->crlFile();
         }
 
-        // NOTE: SSH-tunnelled connections are not handled by the adapter yet —
-        // the legacy tunnel owns the local endpoint, and rewiring it comes with
-        // the SshTunnelWorker integration. ensureMongoAdapter() gates on this.
+        // NOTE: for SSH-tunnelled single servers _connSettings already points
+        // at the tunnel's local endpoint (App::continueOpenServer rewrites the
+        // settings clone to 127.0.0.1:<localport>), so no special handling is
+        // needed here. Replica sets are excluded in ensureMongoAdapter().
 
         return params;
     }
 
     robomongo::adapters::IMongoAdapter* MongoWorker::ensureMongoAdapter()
     {
-        // SSH tunnels: the legacy tunnel owns the local endpoint; the adapter
-        // has no local forwarder until the SshTunnelWorker integration lands.
-        if (_connSettings->sshSettings()->enabled())
+        // Replica-set members are addressed by the set topology, not by a
+        // single endpoint; the adapter's one-URI connect cannot represent that
+        // path yet (and an SSH-tunnelled replica set keeps host names that only
+        // the legacy DBClientReplicaSet resolves). Single servers are fine even
+        // behind an SSH tunnel: App::continueOpenServer already rewrites the
+        // settings clone to the tunnel's local endpoint (127.0.0.1:<localport>),
+        // so the adapter simply dials that.
+        if (_connSettings->isReplicaSet())
             return nullptr;
 
         if (!_mongoAdapter) {
