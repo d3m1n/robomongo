@@ -7,9 +7,9 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
 # ============================================================================
-# Branding definitions (from cmake/BrandConfig.cmake)
+# Branding definitions are provided by cmake/BrandConfig.cmake, included at
+# the top level before this directory is added. Do not re-include it here.
 # ============================================================================
-include(${CMAKE_SOURCE_DIR}/cmake/BrandConfig.cmake)
 
 # ============================================================================
 # Sources - organized by architectural layer
@@ -240,11 +240,11 @@ elseif(APPLE)
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/install/macosx/Info.plist.in"
         MACOSX_BUNDLE_BUNDLE_NAME "${PRODUCT_DISPLAY_NAME}"
         MACOSX_BUNDLE_GUI_IDENTIFIER "${PRODUCT_APP_ID}"
-        MACOSX_BUNDLE_INFO_STRING "${PRODUCT_DISPLAY_NAME} ${PROJECT_VERSION}. Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_INFO_STRING "${PRODUCT_DISPLAY_NAME} ${PROJECT_VERSION}. Copyright ${PRODUCT_PUBLISHER}, 2014 - ${CURRENT_YEAR}"
         MACOSX_BUNDLE_SHORT_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_LONG_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_COPYRIGHT "Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_COPYRIGHT "Copyright ${PRODUCT_PUBLISHER}, 2014 - ${CURRENT_YEAR}"
         MACOSX_BUNDLE_ICON_FILE "robomongo")
 
 elseif(SYSTEM_LINUX)
@@ -270,12 +270,12 @@ target_compile_definitions(${PRODUCT_EXECUTABLE_NAME} PRIVATE
     BUILDING_ROBO
     PROJECT_NAME="${PROJECT_NAME}"
     PROJECT_NAME_TITLE="${PRODUCT_DISPLAY_NAME}"
-    PROJECT_COPYRIGHT="Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+    PROJECT_COPYRIGHT="Copyright ${PRODUCT_PUBLISHER}, 2014 - ${CURRENT_YEAR}"
     PROJECT_DOMAIN="robomongo.org"
-    PROJECT_COMPANYNAME="Robo 3T Contributors"
+    PROJECT_COMPANYNAME="${PRODUCT_PUBLISHER}"
     PROJECT_COMPANYNAME_DOMAIN="robomongo.org"
-    PROJECT_GITHUB_FORK="https://github.com/d3m1n/robomongo"
-    PROJECT_GITHUB_ISSUES="https://github.com/d3m1n/robomongo/issues"
+    PROJECT_GITHUB_FORK="${PRODUCT_URL}"
+    PROJECT_GITHUB_ISSUES="${PRODUCT_URL}/issues"
     PROJECT_VERSION="${PROJECT_VERSION}"
     PROJECT_VERSION_SHORT="${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
     BUILD_NUMBER="${BUILD_NUMBER}"
@@ -288,7 +288,6 @@ target_compile_definitions(${PRODUCT_EXECUTABLE_NAME} PRIVATE
     QSCINTILLA_VERSION_STR="${QSCINTILLA_VERSION}"
     GOOGLE_TEST_VERSION="${GOOGLE_TEST_VERSION}"
     ESPRIMA_VERSION=""
-    PROJECT_NAME_LOWERCASE="robo3t"
     PRODUCT_DISPLAY_NAME="${PRODUCT_DISPLAY_NAME}"
     PRODUCT_EXECUTABLE_NAME="${PRODUCT_EXECUTABLE_NAME}"
     PRODUCT_APP_ID="${PRODUCT_APP_ID}"
@@ -316,11 +315,11 @@ if(APPLE)
         INSTALL_RPATH "@executable_path/../Frameworks"
         OUTPUT_NAME "${PRODUCT_DISPLAY_NAME}"
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/install/macosx/Info.plist.in"
-        MACOSX_BUNDLE_INFO_STRING "${PRODUCT_DISPLAY_NAME} ${PROJECT_VERSION}. Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_INFO_STRING "${PRODUCT_DISPLAY_NAME} ${PROJECT_VERSION}. Copyright ${PRODUCT_PUBLISHER}, 2014 - ${CURRENT_YEAR}"
         MACOSX_BUNDLE_SHORT_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_LONG_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_COPYRIGHT "Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_COPYRIGHT "Copyright ${PRODUCT_PUBLISHER}, 2014 - ${CURRENT_YEAR}"
         MACOSX_BUNDLE_ICON_FILE "robomongo")
 endif()
 
@@ -384,11 +383,11 @@ if(APPLE)
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/install/macosx/Info.plist.in"
         MACOSX_BUNDLE_BUNDLE_NAME "${PRODUCT_DISPLAY_NAME}"
         MACOSX_BUNDLE_GUI_IDENTIFIER "${PRODUCT_APP_ID}"
-        MACOSX_BUNDLE_INFO_STRING "${PRODUCT_DISPLAY_NAME} ${PROJECT_VERSION}. Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_INFO_STRING "${PRODUCT_DISPLAY_NAME} ${PROJECT_VERSION}. Copyright ${PRODUCT_PUBLISHER}, 2014 - ${CURRENT_YEAR}"
         MACOSX_BUNDLE_SHORT_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_LONG_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_COPYRIGHT "Copyright Robo 3T Contributors, 2014 - ${CURRENT_YEAR}"
+        MACOSX_BUNDLE_COPYRIGHT "Copyright ${PRODUCT_PUBLISHER}, 2014 - ${CURRENT_YEAR}"
         MACOSX_BUNDLE_ICON_FILE "robomongo")
 endif()
 
@@ -442,6 +441,18 @@ set(BUILD_NUMBER ${BUILD_NUMBER} CACHE INTERNAL "")
 # package with that configuration. See agent-docs/EXECUTION-LOG.md.
 set(CPACK_PROJECT_NAME ${PRODUCT_DISPLAY_NAME})
 set(CPACK_PROJECT_VERSION ${PROJECT_VERSION})
+
+# Package identity - all derived from cmake/BrandConfig.cmake so a future
+# product rename touches only that file. CPACK_PACKAGE_NAME must be
+# file-name-safe (no spaces): artifact names become
+# <name>-<version>-<system>.zip/.exe. NSIS installs under
+# $PROGRAMFILES64\Robo 3T <major.minor> (CPACK_PACKAGE_INSTALL_DIRECTORY).
+string(REGEX REPLACE " " "" _BRAND_FILE_SAFE "${PRODUCT_DISPLAY_NAME}")
+set(CPACK_PACKAGE_NAME "${_BRAND_FILE_SAFE}")
+set(CPACK_PACKAGE_VENDOR "${PRODUCT_PUBLISHER}")
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "${PRODUCT_DISPLAY_NAME} ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
+set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY "${CPACK_PACKAGE_INSTALL_DIRECTORY}")
+set(CPACK_NSIS_CONTACT "${PRODUCT_URL}")
 
 set(CPACK_GENERATOR "NSIS;ZIP")
 set(CPACK_NSIS_DISPLAY_NAME "${PRODUCT_INSTALLER_NAME}")

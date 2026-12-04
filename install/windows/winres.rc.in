@@ -26,14 +26,14 @@ IDI_ICON1               ICON        "@windows_icon@"
 	BEGIN
 		BLOCK "040904e4"
 		BEGIN
-			VALUE "CompanyName", "3T Software Labs Ltd\0"
-			VALUE "FileDescription", "Robo 3T, MongoDB management tool\0"
+			VALUE "CompanyName", "@PRODUCT_PUBLISHER@\0"
+			VALUE "FileDescription", "@PRODUCT_DISPLAY_NAME@, MongoDB management tool\0"
 			VALUE "FileVersion", VER_FILEVERSION_STR
-			VALUE "LegalCopyright", "Copyright 3T Software Labs Ltd, 2014 - 2017\0"
-			VALUE "ProductName", "Robo 3T\0"
+			VALUE "LegalCopyright", "Copyright @PRODUCT_PUBLISHER@, 2014 - @CURRENT_YEAR@\0"
+			VALUE "ProductName", "@PRODUCT_DISPLAY_NAME@\0"
 			VALUE "ProductVersion", VER_PRODUCTVERSION_STR
-			VALUE "OriginalFilename", "robo3t.exe\0"
-			VALUE "InternalName", "Robo 3T\0"
+			VALUE "OriginalFilename", "@PRODUCT_EXECUTABLE_NAME@.exe\0"
+			VALUE "InternalName", "@PRODUCT_DISPLAY_NAME@\0"
 		END
 	END
 	BLOCK "VarFileInfo"

@@ -8,6 +8,11 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 # ============================================================================
 include(cmake/BrandConfig.cmake)
 
+# Current year for copyright strings (exe resources, bundle metadata,
+# compile definitions) - computed once, globally (previously only computed
+# inside the APPLE branch, leaving an empty year elsewhere).
+string(TIMESTAMP CURRENT_YEAR "%Y")
+
 # ============================================================================
 # CMake policies and standards
 # ============================================================================
