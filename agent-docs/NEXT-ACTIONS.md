@@ -1,7 +1,7 @@
 # Next Actions — Robo 3T Modernization
 
-**Updated:** 2026-12-04  
-**Current Phase:** 4 — Shell Modernization (Complete); 5 — Windows Productization (in progress)  
+**Updated:** 2026-12-05  
+**Current Phase:** 5 — Windows Productization (complete except external gates); 6 — RC preparation (draft release exists, gates pending)  
 **Branch:** `checkpoint/modernization-phase-2`  
 
 ---
@@ -66,7 +66,8 @@ Evidence: `shell_adapter_smoke.cpp` extended (17 new/categorized checks) — RED
 | 19 | NSIS installer + Portable ZIP via CPack | Critical | **Done with correction (`25c04304`)** — original config was unparseable by CPack (unterminated string from `"C:\"` prefix + fictional CPACK_* vars); packaging had been validated with a manual 7z zip, not CPack. Fixed: real CPack vars only; CPack ZIP now produces package/Robo3T-2.0.0-win64.zip exit 0 (69 entries incl. double-conversion/pcre2-16 after `8514a9ce`; exe/licenses/notices/bridge.js included). NSIS evidence pending CI run (makensis not installed locally) |
 | 20 | Settings migration (legacy → modern) | High | **Done** — DpapiCredentialStore integrated in SettingsManager; legacy config file loading (0.8.5+) works; credential migration from SimpleCrypt to DPAPI implemented in `migrateFromLegacy()`; config file format version updated to 2.0; backward compatibility maintained |
 | 21 | Clean Windows 10/11 x64 validation | Critical | **Not started (VM) — local pre-validation PASSED**: packaged ZIP launches self-contained (PATH contains only the package dir) with fresh APPDATA and shows a real GUI window; full clean-VM pass still requires an external machine |
-| 38 | **Fix staged/packaged runtime closure: add `double-conversion.dll` + `pcre2-16.dll` (Qt5Core deps, user-confirmed dialogs), build recursive import-closure verifier, re-test GUI launch; then chase EventLog 0xC0000005 @0x10458 if it persists** | Critical | **Not started — RESUME FROM HERE (see PAUSE-STATE.md)** |
+| 38 | **Runtime closure + GUI launch blocker: `double-conversion.dll`/`pcre2-16.dll` (Qt5Core deps) + recursive import-closure verifier + EventLog 0xC0000005 root cause** | Critical | **Done** — DLLs staged (`8514a9ce`); `build-scripts/verify-install-closure.ps1` recursive dumpbin-walk gate (44 binaries, CLOSURE OK); 0xC0000005 @0x10458 root-caused (UB non-template `getTransportLayer` in shim → typed getter) and fixed in `8514a9ce`; **GUI launch verified with real window handle** (also clean-env from packaged ZIP). Overlaps D-2/D-3 in `15-DEFECT-TRIAGE.md` |
+| 39 | **Logging & diagnostics implementation (P0/P1/P2)**: persistent `%TEMP%\robo3t.log` (5 MB rotation), Qt message relay, startup milestones + failure capture, mongosh OUT frames (stdout INFO/stderr ERROR), connection `ex.what()` preserved, `--debug` session mode, console attach; 7 new unit tests | High | **Implemented + verified, UNCOMMITTED (working tree)** — 10/10 unit tests, robo3t build exit 0, smoke 4.2 ALL PASS, install closure OK, runtime launch + log file + `--debug` confirmed. Evidence: `docs/Logging-Implementation-Progress.md`, `docs/Logging.md`. Closes D-7 in triage. Pending: §13.4 independent review (in flight) → land on user authorization (task spec §14 forbids commits without it) |
 | 22 | Application identity & branding config | Medium | **Done** (`e8aa8f7d`) — cmake/BrandConfig.cmake is the single rename point: CPack identity derived (artifact renamed RobomongoModern-2.0.0-win64.zip → Robo3T-2.0.0-win64.zip; vendor = PRODUCT_PUBLISHER; install dir "Robo 3T 2.0"), winres.rc.in exe metadata de-hardcoded (was "3T Software Labs Ltd, 2014-2017" → PRODUCT_PUBLISHER + computed year), CURRENT_YEAR computed globally, literal compile definitions replaced with PRODUCT_*, duplicate include/def removed. Evidence: exe VersionInfo verified, cpack ZIP exit 0 (67 entries, 0 abs paths), ctest 2/2, **packaged-app launch test PASS** (alive 6 s, 29.6 MB WS). Deliberately unchanged: project() name (legacy data paths), PRODUCT_APP_ID |
 | 23 | Dependency/license/SBOM output | High | **Done** (`0861ed27`) — `build-scripts/generate-sbom.ps1` (SPDX 2.3 JSON + THIRD-PARTY-NOTICES.txt + packages.txt from vcpkg manifest install tree; exit 0: 206 packages, 202 licenses identified, 4 honest NOASSERTION); ci.yml sbom-license job rewired to the generator; THIRD-PARTY-NOTICES.txt installed into NSIS/ZIP package root (install-staging re-verified, SHA-256 identical). CI validation pending a GitHub run |
 
@@ -101,7 +102,7 @@ Evidence: `shell_adapter_smoke.cpp` extended (17 new/categorized checks) — RED
 |---|------|----------|--------|
 | 33 | GitHub Actions CI pipeline (build, test, matrix) | High | **Done** - Created comprehensive CI pipeline (build, test, packaging, SBOM/license report, deployment) |
 | 34 | Code signing certificate procurement | Medium | Not started |
-| 35 | Minimum Windows 10 build determination | Medium | **In progress** - Determine minimum Windows 10 version required, test ISO versions |
+| 35 | Minimum Windows 10 build determination | Medium | **Analysis done locally (`agent-docs/17-MINIMUM-WINDOWS-10.md`)** — minimum = **Windows 10 x64**; binding constraints: bundled ICU 79 (Win10+), Qt 5.15/OpenSSL 3/driver support statements, Node 18+ for mongosh (external); subsystem 6.00/VC-runtime/Win32 APIs non-restrictive; recommendation 1809+. Remainder (external): live ISO/VM confirmation per `16-MANUAL-TEST-PLAN.md`; deferred rec: embed supportedOS manifest in winres.rc.in |
 | 36 | Exact CI image strategy per MongoDB version | Medium | **Done locally (`670868fc`)** — `agent-docs/14-CI-MONGODB-STRATEGY.md`: tiered matrix (CI gate = 4.2.24 + 9.0.8 pinned images every push; release gate = full 4.2–9.0 matrix on pinned local containers), no floating tags; `mongodb-smoke` job wired into ci.yml; `build-shell-smoke.ps1` parameterized + CI-robust cl.exe discovery (vswhere + vcvars64 import, verified no-MSVC-env) + `ROBO3T_MONGOSH_JS` override in smoke test; default-path regression ALL PASS. CI-run validation pending GitHub |
 | 37 | **Build optimization: CMake presets (VS + Ninja), FAST/NORMAL/FULL workflow, install-rule repairs** | High | **Done (2026-12-04)** - `CMakePresets.json`, `build-scripts/build-workflow.ps1`, `agent-docs/13-BUILD-WORKFLOW.md`; Ninja full build 139.7 s vs ~11 min; no-change incremental 0.6 s/0 steps; deps reused from shared `vcpkg_installed` (0 reinstalls); tests 2/2 both trees; install staging repaired (OpenSSL 3 + Qt-module existence guards). Rules enforced in `AGENTS.md` ("Build Optimization and Execution Rules"). Evidence: `agent-docs/EXECUTION-LOG.md` |
 
@@ -122,7 +123,7 @@ Evidence: `shell_adapter_smoke.cpp` extended (17 new/categorized checks) — RED
 # Raw CMake preset equivalents
 cmake --build --preset ninja-release-adapters   # adapters library only
 cmake --build --preset ninja-release-tests      # unit-test binary only
-ctest --preset ninja-release                    # unit tests (2/2 as of 2026-12-04)
+ctest --preset ninja-release                    # unit tests (10/10 as of 2026-12-05: RoboCrypt, HexUtils, LogSink, QtMessageRelay)
 ctest --preset ninja-release --tests-regex RoboCrypt   # focused test run
 
 # Legacy tree (preserved; release config is pinned in the presets)

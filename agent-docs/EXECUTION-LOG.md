@@ -546,3 +546,24 @@ Attempted to complete the first-run loop programmatically (EULA acceptance):
 3. First CI run validation: mongodb-smoke containers, SBOM job, packaging.
 4. Manual exploratory testing + defect triage (tasks 25/26).
 5. User review of the draft -> explicit publish authorization (task 29).
+
+---
+
+## Session: logging implementation landed in working tree; statuses reconciled (2026-12-05)
+
+- Task 39 added to NEXT-ACTIONS: logging/diagnostics implemented + verified, UNCOMMITTED
+  (task spec forbids commits without explicit user authorization).
+- Task 38 closed (was stale 'RESUME FROM HERE'): DLL closure + recursive verifier +
+  0xC0000005 root cause fixed (8514a9ce) + GUI launch verified with window handle.
+- ctest count corrected in NEXT-ACTIONS: 10/10 (3 pre-existing + 7 new logging tests).
+- Independent review (13.4) of the uncommitted logging diff launched read-only
+  (session ses_dbd5661c4ffexW83EQr3XtCB3v); landing gate: review verdict + user authorization.
+
+## Session: task 35 analysis - minimum Windows 10 version (2026-12-05)
+
+- agent-docs/17-MINIMUM-WINDOWS-10.md created: minimum = Windows 10 x64 (binding: bundled
+  ICU 79 Win10+; Qt 5.15/OpenSSL 3/mongo driver support statements; Node 18+ for mongosh).
+- Local evidence: dumpbin subsystem 6.00 across shipped binaries; no WINVER overrides;
+  winres.rc.in has NO supportedOS manifest (deferred recommendation).
+- Task 35 status: analysis Done locally; live ISO/VM confirmation remains external.
+- Independent review of uncommitted logging diff still in flight (read-only subagent).
