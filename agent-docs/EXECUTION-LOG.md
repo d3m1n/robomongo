@@ -354,6 +354,63 @@ split). ZIP now uses the default relative prefix (portable layout).
 
 ---
 
+## Session: GUI launch blocker root-caused and RESOLVED; RC validation; Task 27 prep (2026-12-04, resumed)
+
+### Investigation chain (systematic debugging)
+1. Fresh-APPDATA first-run test: 0xC0000005 (deterministic, 5+ runs) ->
+   enabled WER LocalDumps (HKCU) -> captured minidumps.
+2. Parsed minidumps (custom Python parser): AV at robo3t.exe+0x10458, same
+   RVA across builds -> single code path.
+3. No PDB for robo3t.exe -> one-off diagnostic rebuild with
+   /Zi + /DEBUG (reverted afterwards; presets untouched) -> new dump ->
+   symbolized via dbghelp (SymLoadModuleExW + SymFromAddrW +
+   SymGetLineFromAddrW64): **main.cpp line 58**.
+4. Code inspection: the service_context compat shim's non-template
+   `getTransportLayer()` returned `static_cast<TransportLayer*>` from a
+   type-erased `void*` whose object (stub TransportLayerASIO, no vtable)
+   cannot legally be cast to that interface -> virtual call through garbage
+   vptr -> deterministic startup AV. The app NEVER reached the GUI in this
+   branch (earlier "alive" observations were WER suspension / DLL error
+   dialog artifacts - corrected per parent session's finding).
+5. Package inspection: double-conversion.dll / pcre2-16.dll (Qt5Core
+   imports) present in the install tree as stale 02.12 leftovers but
+   MISSING from the CPack ZIP (clean staging follows current rules) ->
+   parent's root cause #1 confirmed exactly.
+
+### Fixes
+- `main.cpp`: typed template getter
+  `getTransportLayer<TransportLayerASIO>()`; non-virtual stub setup/start.
+- `service_context.h`: removed the UB non-template overload (misuse is now
+  a compile error); documented the trap.
+- `RobomongoInstall.cmake`: double-conversion.dll + pcre2-16.dll added to
+  `_VCPKG_RUNTIME_DLLS`.
+- `verify-install-closure.ps1` (parallel session, validated here): recursive
+  dumpbin import-walk gate over all staged binaries - CLOSURE OK (44
+  binaries); adopted as the staging/CPack acceptance gate.
+
+### Verification (GREEN)
+- Diagnostic-flag build crashed identically before fix; after fix:
+  - build-tree exe: ALIVE 10 s + visible window (EnumWindows handle check)
+  - first-run empty-APPDATA: ALIVE, EULA window shown (config written after
+    EULA acceptance by design)
+  - flags reverted to preset defaults (/O2 /Ob2 /DNDEBUG; diag /Zi removed),
+    rebuild exit 0 (137.6 s, full obj refresh)
+  - install staging exit 0 -> CLOSURE OK -> cpack exit 0 -> ZIP 69 entries
+    with both DLLs present
+  - FINAL: ZIP extracted to clean dir, PATH = package dir only (no vcpkg,
+    no Node), fresh APPDATA -> ALIVE 12 s + visible window; clean stop
+  - smoke sanity ALL PASS on MongoDB 4.2 (exit 0); ctest 2/2 (FULL run)
+- Task 27 artifacts: CHANGELOG 2.0.0 entry; prepare-release.ps1 ->
+  RELEASE-NOTES.md + SHA256SUMS.txt (Robo3T-2.0.0-win64.zip 39.2 MB,
+  sha256 13d28047...).
+
+### Commits
+- fix: startup AV in service_context shim + package DLL closure
+- feat: Task 27 - changelog 2.0.0 entry + release-notes/checksum generator
+- docs: PAUSE-STATE blocker resolved; status files updated
+
+---
+
 ## Session: first real GUI launch attempt - BLOCKER found; PAUSED by user (2026-12-04, evening)
 
 ### Evidence

@@ -65,7 +65,7 @@ Evidence: `shell_adapter_smoke.cpp` extended (17 new/categorized checks) — RED
 |---|------|----------|--------|
 | 19 | NSIS installer + Portable ZIP via CPack | Critical | **Done with correction (`25c04304`)** — original config was unparseable by CPack (unterminated string from `"C:\"` prefix + fictional CPACK_* vars); packaging had been validated with a manual 7z zip, not CPack. Fixed: real CPack vars only; CPack ZIP now produces package/RobomongoModern-2.0.0-win64.zip exit 0 (67 entries, relative layout, exe/licenses/notices/bridge.js included). NSIS evidence pending CI run (makensis not installed locally) |
 | 20 | Settings migration (legacy → modern) | High | **Done** — DpapiCredentialStore integrated in SettingsManager; legacy config file loading (0.8.5+) works; credential migration from SimpleCrypt to DPAPI implemented in `migrateFromLegacy()`; config file format version updated to 2.0; backward compatibility maintained |
-| 21 | Clean Windows 10/11 x64 validation | Critical | Not started |
+| 21 | Clean Windows 10/11 x64 validation | Critical | **Not started (VM) — local pre-validation PASSED**: packaged ZIP launches self-contained (PATH contains only the package dir) with fresh APPDATA and shows a real GUI window; full clean-VM pass still requires an external machine |
 | 38 | **Fix staged/packaged runtime closure: add `double-conversion.dll` + `pcre2-16.dll` (Qt5Core deps, user-confirmed dialogs), build recursive import-closure verifier, re-test GUI launch; then chase EventLog 0xC0000005 @0x10458 if it persists** | Critical | **Not started — RESUME FROM HERE (see PAUSE-STATE.md)** |
 | 22 | Application identity & branding config | Medium | **Done** (`e8aa8f7d`) — cmake/BrandConfig.cmake is the single rename point: CPack identity derived (artifact renamed RobomongoModern-2.0.0-win64.zip → Robo3T-2.0.0-win64.zip; vendor = PRODUCT_PUBLISHER; install dir "Robo 3T 2.0"), winres.rc.in exe metadata de-hardcoded (was "3T Software Labs Ltd, 2014-2017" → PRODUCT_PUBLISHER + computed year), CURRENT_YEAR computed globally, literal compile definitions replaced with PRODUCT_*, duplicate include/def removed. Evidence: exe VersionInfo verified, cpack ZIP exit 0 (67 entries, 0 abs paths), ctest 2/2, **packaged-app launch test PASS** (alive 6 s, 29.6 MB WS). Deliberately unchanged: project() name (legacy data paths), PRODUCT_APP_ID |
 | 23 | Dependency/license/SBOM output | High | **Done** (`0861ed27`) — `build-scripts/generate-sbom.ps1` (SPDX 2.3 JSON + THIRD-PARTY-NOTICES.txt + packages.txt from vcpkg manifest install tree; exit 0: 206 packages, 202 licenses identified, 4 honest NOASSERTION); ci.yml sbom-license job rewired to the generator; THIRD-PARTY-NOTICES.txt installed into NSIS/ZIP package root (install-staging re-verified, SHA-256 identical). CI validation pending a GitHub run |
@@ -76,10 +76,10 @@ Evidence: `shell_adapter_smoke.cpp` extended (17 new/categorized checks) — RED
 
 | # | Task | Priority | Status |
 |---|------|----------|--------|
-| 24 | Freeze scope, run full CI matrix | Critical | Not started |
+| 24 | Freeze scope, run full CI matrix | Critical | **Local RC validation DONE (2026-12-04 evening)** — FULL workflow (configure 8 s / build 92.7 s / ctest / install staging, all exit 0); smoke matrix ALL PASS 4.2-9.0; package closure gate green; **clean-env packaged launch verified with real window handle**. GitHub CI matrix run still pending (external) |
 | 25 | Manual exploratory testing | High | Not started |
 | 26 | Triage all defects | Critical | Not started |
-| 27 | Prepare changelog, release notes, checksums, notices | High | Not started |
+| 27 | Prepare changelog, release notes, checksums, notices | High | **Done locally** — CHANGELOG 2.0.0 entry added; `build-scripts/prepare-release.ps1` assembles RELEASE-NOTES.md (changelog entry, tested MongoDB versions, SBOM summary, SHA-256 table, known limitations) + SHA256SUMS.txt from verified artifacts; notices shipped since Task 23. Artifacts regenerated for final ZIP (39.2 MB). GitHub Draft Release itself = task 28, needs user |
 | 28 | Create GitHub Draft Release | Critical | Not started |
 
 ---

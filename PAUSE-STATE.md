@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-04 (evening)
 **Branch:** `checkpoint/modernization-phase-2`
-**Status:** PAUSED by explicit user request («завиксируй все изменения и вставай на паузу прямо сейчас»)
-**Working tree:** clean, all work committed through `3d265ae4`
+**Status:** RESUMED by user request — GUI launch blocker RESOLVED (see below); release-candidate locally validated
+**Working tree:** all work committed on `checkpoint/modernization-phase-2`
 
 ---
 
@@ -20,36 +20,41 @@
 | `e8aa8f7d` | Task 22: branding centralized in BrandConfig (Robo3T-2.0.0-win64.zip, publisher, copyright year) |
 | `3d265ae4` | run-dev.ps1 launcher + docs |
 
-### BLOCKER found at first real GUI launch (resume point)
+### BLOCKER RESOLVED (2026-12-04 evening session, resumed by user request)
 
-The modernized GUI was **never launched before today**. First launch attempts failed:
+Both root causes found and fixed:
 
-1. **Confirmed root cause #1 (user screenshots):** `robo3t.exe - System Error: double-conversion.dll was not found` and `pcre2-16.dll was not found`. These are **Qt5Core.dll** imports that the install DLL whitelist missed (closure analysis covered robo3t.exe, Qt5Gui, driver DLLs — but not Qt5Core's own dependents).
-   `dumpbin /dependents Qt5Core.dll` → needs: `libz.dll` (already staged), **`double-conversion.dll` (MISSING)**, **`pcre2-16.dll` (MISSING)**, plus system DLLs.
-2. **Possible root cause #2 (separate, unconfirmed):** Windows Event Log recorded **0xC0000005** (access violation) inside robo3t.exe at offset 0x10458 (install-tree build 0x6b12d560, 18:06) and at 0x9d88 (older VS-tree build, 17:51). These may be either the same load failure manifesting differently or a genuine early crash — **must be re-tested after fixing #1**. Entry point RVA is 0x179708, so 0x10458 is not CRT startup.
-3. **Overclaim corrected:** the subagent session's "E2E proof — app starts (alive 6 s, 29.6 MB)" actually matched the DLL error dialog, not a working GUI (no window handle was ever observed). Do not treat Task 21/25 acceptance as having any GUI evidence.
+**#1 (package incomplete)** — `double-conversion.dll` / `pcre2-16.dll` (Qt5Core
+imports) were missing from the CPack ZIP: the install tree contained them as
+02.12-era legacy files ("Up-to-date" staging never refreshed), masking the
+whitelist gap; the package (clean staging) exposed it. Fix: added both to
+`_VCPKG_RUNTIME_DLLS`. Gate: `verify-install-closure.ps1` (recursive dumpbin
+walk, 44 binaries) — CLOSURE OK; ZIP now contains both DLLs (69 entries).
 
-### EXACT resume steps
+**#2 (startup access violation, ALWAYS present — never a regression)** —
+0xC0000005 at main.cpp:58 inside TransportLayerASIO setup/start. Symbolized
+with a one-off /Zi build (diag PDB, reverted after): the service_context
+compat shim's NON-template `getTransportLayer()` did
+`static_cast<TransportLayer*>(_tl.get())` on a type-erased `void*` whose
+object (stub `TransportLayerASIO`, no vtable) cannot be cast to that
+interface — virtual call through garbage vptr. Root-cause fix: removed the
+UB overload (misuse is now a compile error); main.cpp uses the typed
+template getter. Recording the correction: the earlier "app starts, alive
+6 s" claims were WER-suspension/dll-dialog artifacts — the GUI never started
+in this branch until tonight's fix.
 
-1. Add to `_VCPKG_RUNTIME_DLLS` in `cmake/RobomongoInstall.cmake`: `double-conversion.dll`, `pcre2-16.dll`.
-2. Build a **recursive** closure verifier (dumpbin /dependents walk over every staged DLL incl. Qt5* and plugin dirs) — the one-shot whitelist approach proved fragile; run it as the acceptance gate for staging/CPack.
-3. Re-run install staging; launch via `build-scripts\run-dev.ps1`; if it still fails with 0xC0000005, debug: WinDbg was installed via winget (`Microsoft.WinDbg` 1.2612.1001.0) but `cdb.exe` was not located in WindowsApps — locate the package dir (or install Windows SDK Debugging Tools feature) and symbolicate offset 0x10458; no PDB is generated for robo3t.exe today (add `/Zi` + `/MAP` or `CMAKE_EXE_LINKER_FLAGS` for a diagnostic build if needed).
-4. Record real GUI evidence (window handle, screenshot) before updating any «starts» claims.
+**Launch evidence (window handle verified, not just process-alive):**
+- build-tree exe: ALIVE 10 s, visible window present
+- first-run with empty APPDATA: ALIVE, EULA window (config is written after
+  EULA acceptance by design)
+- final ZIP extracted to clean dir, PATH = package dir ONLY (no vcpkg,
+  no Node), fresh APPDATA: ALIVE 12 s, visible window, clean exit on stop
+- smoke sanity on final build: ALL PASS on MongoDB 4.2 (exit 0)
+- RC artifacts regenerated: Robo3T-2.0.0-win64.zip 39.2 MB, checksums in
+  release/rc/SHA256SUMS.txt
 
-### Quick manual workaround for the user (optional, untested by the agent)
-
-```powershell
-copy "D:\dev\robomongo-build\vcpkg_installed\x64-windows\bin\double-conversion.dll" D:\MyProjects\robo3t-build-ninja\install\
-copy "D:\dev\robomongo-build\vcpkg_installed\x64-windows\bin\pcre2-16.dll" D:\MyProjects\robo3t-build-ninja\install\
-D:\MyProjects\robo3t-build-ninja\install\robo3t.exe
-```
-If the GUI opens — the crash list shrinks to root cause #2; if it still crashes, #2 is real and needs the debugger path.
-
-### Interrupted / background state
-
-- `winget install Microsoft.WinDbg` — completed successfully after pause began; `cdb.exe` not yet located.
-- A recursive import-closure background check (shell `sh_24191bfba001NOInEhB7QNckjP`) never delivered its result — superseded by the resume steps above.
-- Dev MongoDB containers (`rmg-smoke-42/50/60/70/80/90`, ports 27142–27190) were up.
+Still external: full clean Windows 10/11 VM pass (task 21), GitHub CI run
+(NSIS job), human exploratory testing (task 25), Draft Release (task 28).
 
 ---
 

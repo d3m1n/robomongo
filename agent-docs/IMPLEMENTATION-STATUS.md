@@ -1,6 +1,6 @@
 # Implementation Status — Robo 3T Modernization
 
-**Last Updated:** 2026-12-04 (Task 17 landed `0b98b4cf`; Task 23 SBOM `0861ed27`; CPack fix `25c04304`; install rules `e463c66d`; **Task 22 branding `e8aa8f7d` — artifact Robo3T-2.0.0-win64.zip, packaged-app launch test PASS**)  
+**Last Updated:** 2026-12-04 (late) — **GUI launch blocker RESOLVED** (`8514a9ce`: service_context shim UB at main.cpp:58 + ZIP DLL closure double-conversion/pcre2-16; launch verified by window handle, clean-env ZIP self-contained); Task 27 prep done (`ffea960a`: CHANGELOG 2.0.0 + prepare-release.ps1, Robo3T-2.0.0-win64.zip 39.2 MB checksummed); smoke matrix + ctest green on final build
 **Current Phase:** 5 — Windows Productization (Phases 0-4 complete)  
 **Branch:** `checkpoint/modernization-phase-2`
 
