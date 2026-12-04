@@ -95,18 +95,33 @@ Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& par
         std::lock_guard<std::mutex> lock(sp->mutex);
         sp->stderrBuffer += text;
         qDebug() << "mongosh stderr:" << QString::fromStdString(text);
+        FILE* logFile = fopen("D:\\shell_adapter_debug.log", "a");
+        if (logFile) {
+            fprintf(logFile, "stderr signal: %s\n", text.c_str());
+            fclose(logFile);
+        }
     });
     
     QObject::connect(sp->process.get(), QOverload<QProcess::ProcessError>::of(&QProcess::errorOccurred), [sp, this](QProcess::ProcessError error) {
         std::lock_guard<std::mutex> lock(sp->mutex);
         sp->stderrBuffer += "ProcessError: " + std::to_string(static_cast<int>(error)) + "\n";
         qDebug() << "mongosh process error:" << static_cast<int>(error);
+        FILE* logFile = fopen("D:\\shell_adapter_debug.log", "a");
+        if (logFile) {
+            fprintf(logFile, "ProcessError signal: %d\n", static_cast<int>(error));
+            fclose(logFile);
+        }
     });
     
     QObject::connect(sp->process.get(), QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), [sp, this](int exitCode, QProcess::ExitStatus exitStatus) {
         std::lock_guard<std::mutex> lock(sp->mutex);
         sp->stderrBuffer += "Process finished with exit code " + std::to_string(exitCode) + ", status " + std::to_string(static_cast<int>(exitStatus)) + "\n";
         qDebug() << "mongosh process finished:" << exitCode << exitStatus;
+        FILE* logFile = fopen("D:\\shell_adapter_debug.log", "a");
+        if (logFile) {
+            fprintf(logFile, "Process finished signal: exitCode=%d, exitStatus=%d\n", exitCode, static_cast<int>(exitStatus));
+            fclose(logFile);
+        }
     });
     
     // Build process command line
@@ -123,6 +138,13 @@ Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& par
     
     // Setup output handlers
     QObject::connect(sp->process.get(), &QProcess::readyReadStandardOutput, [sp, this]() {
+        {
+            FILE* logFile = fopen("D:\\shell_adapter_debug.log", "a");
+            if (logFile) {
+                fprintf(logFile, "readyReadStandardOutput signal received\n");
+                fclose(logFile);
+            }
+        }
         QByteArray data = sp->process->readAllStandardOutput();
         std::string text = data.toStdString();
         
@@ -136,6 +158,14 @@ Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& par
             
             if (!line.empty() && line.back() == '\r') line.pop_back();
             if (line.empty()) continue;
+            
+            {
+                FILE* logFile = fopen("D:\\shell_adapter_debug.log", "a");
+                if (logFile) {
+                    fprintf(logFile, "Parsed line: %s\n", line.c_str());
+                    fclose(logFile);
+                }
+            }
             
             handleProcessOutput(*sp, line);
         }
@@ -169,12 +199,19 @@ Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& par
     }
     sp->process->setWorkingDirectory(mongoshDir);
     
+    // Force unbuffered I/O for node to ensure stdout is not buffered
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert("NODE_OPTIONS", "--unbuffered");
+    env.insert("PYTHONUNBUFFERED", "1");
+    sp->process->setProcessEnvironment(env);
+    
     {
         FILE* logFile = fopen("D:\\shell_adapter_debug.log", "w");
         if (logFile) {
             fprintf(logFile, "Starting mongosh: %s\n", qUtf8Printable(program + " " + args.join(" ")));
             fprintf(logFile, "Working directory: %s\n", qUtf8Printable(mongoshDir));
             fprintf(logFile, "Environment PATH: %s\n", qUtf8Printable(qEnvironmentVariable("PATH")));
+            fprintf(logFile, "NODE_OPTIONS: %s\n", qUtf8Printable(qEnvironmentVariable("NODE_OPTIONS")));
             fclose(logFile);
         }
     }
@@ -200,9 +237,29 @@ Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& par
         }
     }
     
-    // Wait for ready frame
-    auto readyRes = waitForResponse(*sp, std::chrono::seconds(10));
+    // Wait for ready frame - increased timeout to 30s
+    {
+        FILE* logFile = fopen("D:\\shell_adapter_debug.log", "a");
+        if (logFile) {
+            fprintf(logFile, "Waiting for SYS ready frame...\n");
+            fclose(logFile);
+        }
+    }
+    auto readyRes = waitForResponse(*sp, std::chrono::seconds(30));
     if (!readyRes.ok) {
+        {
+            FILE* logFile = fopen("D:\\shell_adapter_debug.log", "a");
+            if (logFile) {
+                fprintf(logFile, "TIMEOUT waiting for ready. Buffer size: %zu, stderr size: %zu\n", sp->buffer.size(), sp->stderrBuffer.size());
+                if (!sp->buffer.empty()) {
+                    fprintf(logFile, "Buffer content: %s\n", sp->buffer.c_str());
+                }
+                if (!sp->stderrBuffer.empty()) {
+                    fprintf(logFile, "stderr content: %s\n", sp->stderrBuffer.c_str());
+                }
+                fclose(logFile);
+            }
+        }
         sp->process->kill();
         return Result<ShellSessionId>::failure("mongosh bridge startup failed: " + readyRes.error);
     }
@@ -406,7 +463,43 @@ Result<std::string> ShellAdapter::waitForResponse(SessionProcess& proc, std::chr
 
     qDebug() << "waitForResponse: waiting for response, timeout:" << timeout.count() << "ms, buffer size:" << proc.buffer.size() << ", stderr:" << proc.stderrBuffer.size();
 
-    if (!proc.cv.wait_for(lock, timeout, [&proc]() { return proc.responseReady; })) {
+    // QProcess signals need a running Qt event loop to be delivered.
+    // Use QEventLoop with QTimer to pump events while waiting.
+    QEventLoop eventLoop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    timer.setInterval(timeout.count());
+    QObject::connect(&timer, &QTimer::timeout, &eventLoop, &QEventLoop::quit);
+    QObject::connect(&eventLoop, &QEventLoop::destroyed, [&timer]() { timer.stop(); });
+    
+    // Connect responseReady notification to quit the event loop
+    auto responseWatcher = [&proc, &eventLoop]() {
+        std::unique_lock<std::mutex> lock(proc.mutex);
+        if (proc.responseReady) {
+            eventLoop.quit();
+        }
+    };
+    
+    // We need to periodically check responseReady from the event loop
+    QTimer pollTimer;
+    pollTimer.setInterval(50);  // Check every 50ms
+    QObject::connect(&pollTimer, &QTimer::timeout, [&]() {
+        std::unique_lock<std::mutex> lock(proc.mutex);
+        if (proc.responseReady) {
+            eventLoop.quit();
+        }
+    });
+    pollTimer.start();
+    timer.start();
+    
+    // Process events until timeout or response received
+    eventLoop.exec();
+    
+    pollTimer.stop();
+    timer.stop();
+    
+    lock.lock();  // Re-acquire mutex
+    if (!proc.responseReady) {
         qDebug() << "waitForResponse: TIMEOUT - buffer:" << proc.buffer.c_str() << ", stderr:" << proc.stderrBuffer.c_str();
         return Result<std::string>::failure("Timed out waiting for response from mongosh process");
     }
