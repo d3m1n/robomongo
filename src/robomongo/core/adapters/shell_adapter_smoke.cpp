@@ -13,6 +13,7 @@
 
 #include <QCoreApplication>
 #include <chrono>
+#include <cstdlib>
 #include <iostream>
 
 using namespace robomongo::adapters;
@@ -41,11 +42,18 @@ static ShellConnectParams makeParams(const std::string& uri) {
 }
 
 // Configures an adapter the same way the application does (node + mongosh.js).
+// ROBO3T_MONGOSH_JS overrides the entry-script path (CI runners install the
+// mongosh npm package somewhere else than the local dev layout).
 static void configureDefault(ShellAdapter& adapter) {
     // QProcess needs a real executable: the "mongosh" on PATH is a node shim,
     // so launch node with the installed mongosh entry script instead.
     adapter.setMongoshPath("node");
-    adapter.setMongoshArgs({ "C:\\Program Files\\nodejs\\node_modules\\mongosh\\bin\\mongosh.js" });
+    const char* overrideJs = std::getenv("ROBO3T_MONGOSH_JS");
+    if (overrideJs && *overrideJs) {
+        adapter.setMongoshArgs({ overrideJs });
+    } else {
+        adapter.setMongoshArgs({ "C:\\Program Files\\nodejs\\node_modules\\mongosh\\bin\\mongosh.js" });
+    }
 }
 
 int main(int argc, char** argv) {

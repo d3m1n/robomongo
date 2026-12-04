@@ -52,6 +52,79 @@ jobs:
           build/vcpkg_installed/x64-windows/share/*/copyright
         if-no-files-found: warn
 
+  mongodb-smoke:
+    # Real-server integration smoke on the two ends of the supported range
+    # (oldest + latest). The full 4.2-9.0 matrix runs against the pinned
+    # local dev containers before release - see
+    # agent-docs/14-CI-MONGODB-STRATEGY.md.
+    name: Smoke (MongoDB ${{ matrix.version }})
+    needs: build-test
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: "4.2.24"   # oldest supported server
+            shell: "mongo"      # mongo:4.2 image ships the legacy shell
+          - version: "9.0.8"    # newest server integration-tested
+            shell: "mongosh"
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Bootstrap vcpkg
+      run: |
+        git clone https://github.com/microsoft/vcpkg.git "$env:VCPKG_ROOT"
+        & "$env:VCPKG_ROOT/bootstrap-vcpkg.bat"
+
+    - name: Configure CMake (vcpkg manifest mode, x64-windows)
+      run: >
+        cmake -S . -B "$env:BUILD_DIR" -G "Visual Studio 17 2022" -A x64
+        "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+        "-DVCPKG_TARGET_TRIPLET=x64-windows"
+        -DCMAKE_BUILD_TYPE=Release
+
+    - name: Build adapters library
+      run: cmake --build "$env:BUILD_DIR" --target robomongo_adapters --config Release
+
+    # NOTE: GitHub service containers are documented for Linux runners only;
+    # start the (Linux) mongo image explicitly instead.
+    - name: Start MongoDB ${{ matrix.version }}
+      run: |
+        docker run -d --name mongodb -p 27017:27017 mongo:${{ matrix.version }}
+        $ready = $false
+        for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
+          $ping = docker exec mongodb ${{ matrix.shell }} --quiet --eval "db.runCommand({ ping: 1 }).ok" 2>$null
+          if ("$ping".Trim() -eq "1") { $ready = $true } else { Start-Sleep -Seconds 2 }
+        }
+        if (-not $ready) { throw "MongoDB ${{ matrix.version }} did not become ready in time" }
+        Write-Output "MongoDB ${{ matrix.version }} ready"
+
+    - name: Install mongosh npm package
+      run: |
+        npm install -g mongosh
+        # The smoke test's default layout expects the package under the nodejs
+        # install dir; ROBO3T_MONGOSH_JS below points at the actual location.
+        $js = Get-ChildItem "$env:APPDATA\npm\node_modules\mongosh\bin\mongosh.js" -ErrorAction SilentlyContinue
+        if (-not $js) { throw "mongosh.js not found after npm install" }
+        Write-Output "MONGOSH_JS=$($js.FullName)" | Out-File $env:GITHUB_ENV -Append
+
+    - name: Run ShellAdapter smoke
+      env:
+        ROBO3T_MONGOSH_JS: ${{ env.MONGOSH_JS }}
+      run: >
+        powershell -ExecutionPolicy Bypass -File build-scripts/build-shell-smoke.ps1
+        -Uri "mongodb://127.0.0.1:27017"
+        -SourceDir "${env:GITHUB_WORKSPACE}\src\robomongo\core\adapters"
+        -BuildTreeDir "$env:BUILD_DIR"
+        -VcpkgInstalledDir "$env:BUILD_DIR\vcpkg_installed\x64-windows"
+
+    - name: Diagnostics on failure
+      if: failure()
+      run: |
+        docker ps -a
+        docker logs mongodb
+
   packaging:
     name: Packaging
     needs: build-test
