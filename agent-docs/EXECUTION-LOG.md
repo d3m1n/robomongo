@@ -461,6 +461,26 @@ split). ZIP now uses the default relative prefix (portable layout).
 
 ---
 
+## Session: Task 26 triage document + Task 25 test plan prepared (2026-12-04, final)
+
+- `agent-docs/15-DEFECT-TRIAGE.md`: all 15 known open items (D-1..D-15)
+  consolidated from Task 17 review deferred findings, known limitations,
+  pending validations and the parallel logging/diagnostics audit (D-7 file
+  log gap, D-8 panel limits); severity + disposition each; resolved defects
+  listed for reference. Human pass (#25) appends D-16+ and confirms
+  dispositions.
+- `agent-docs/16-MANUAL-TEST-PLAN.md`: 20 scripted scenarios (first-run,
+  connections incl. 9.0 + auth/migration, mongosh interrupt-preserves-session
+  regression in the GUI, parity spot-checks, packaging) with PASS criteria;
+  a clean-VM run doubles as task #21 evidence.
+- Parallel-session LogSink work remains uncommitted in the tree (its audit
+  maps existing diagnostics; LogSink closes D-7 when landed). Not touched.
+
+### Commits
+- `<this commit>` docs: triage + test plan
+
+---
+
 ## Session: Draft Release v2.0.0-rc.1 created on GitHub (2026-12-04, final)
 
 - Branch `checkpoint/modernization-phase-2` pushed to origin (was local-only;
