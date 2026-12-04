@@ -23,12 +23,14 @@ add_library(robo_unit_tests_impl STATIC
     ${ROBO_SRC_DIR}/utils/RoboCrypt.cpp
     ${ROBO_SRC_DIR}/utils/SimpleCrypt.cpp
     ${ROBO_SRC_DIR}/core/HexUtils.cpp
+    ${ROBO_SRC_DIR}/core/utils/LogSink.cpp
     ${ROBO_SRC_DIR}/core/bson_compat/bson_compat.cpp
     ${ROBO_SRC_DIR}/core/adapters/DpapiCredentialStore.cpp
 )
 add_executable(robo_unit_tests
     ${ROBO_SRC_DIR}/utils/RoboCrypt_test.cpp
     ${ROBO_SRC_DIR}/core/HexUtils_test.cpp
+    ${ROBO_SRC_DIR}/core/utils/LogSink_test.cpp
 )
 target_link_libraries(robo_unit_tests PRIVATE robo_unit_tests_impl)
 

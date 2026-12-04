@@ -645,7 +645,15 @@ void ShellAdapter::handleProcessOutput(SessionProcess& proc, const std::string& 
             try {
                 auto j = json::parse(outJson);
                 ShellOutput output;
-                output.stdoutText = j.value("text", "");
+                // The bridge tags each frame with the originating stream
+                // ("stdout" | "stderr") — keep that distinction so consumers
+                // can route print() output and errors differently.
+                const std::string stream = j.value("stream", "stdout");
+                const std::string text = j.value("text", "");
+                if (stream == "stderr")
+                    output.stderrText = text;
+                else
+                    output.stdoutText = text;
                 output.sessionId = std::to_string(proc.id);
                 _outputCallback(output);
             } catch (...) {}

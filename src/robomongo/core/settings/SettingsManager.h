@@ -172,7 +172,14 @@ namespace Robomongo
 
         // Designed to be set only by human users
         bool disableHttpsFeatures() const { return _disableHttpsFeatures; }
-        bool debugMode() const { return _debugMode; }
+        bool debugMode() const { return _debugModeSession >= 0 ? _debugModeSession != 0 : _debugMode; }
+
+        /**
+         * Session-only debug mode override (e.g. the --debug command-line
+         * argument). Deliberately NOT persisted: convertToMap() keeps
+         * serializing the user's own _debugMode setting.
+         */
+        void setDebugModeForSession(bool value) { _debugModeSession = value ? 1 : 0; }
 
         /**
          * Returns number of imported connections
@@ -223,6 +230,9 @@ namespace Robomongo
         bool _programExitedNormally = true;
         bool _disableHttpsFeatures = false;
         bool _debugMode = false;
+        // Session-only override for debugMode(); -1 = no override. Never
+        // serialized (see setDebugModeForSession).
+        int _debugModeSession = -1;
         QSet<QString> _acceptedEulaVersions;
         QSet<QString> _dbVersionsConnected;
         int _batchSize;

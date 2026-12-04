@@ -125,6 +125,18 @@ namespace Robomongo
             _shellAdapter->setMongoshPath("node");
             _shellAdapter->setMongoshArgs({ "C:/Program Files/nodejs/node_modules/mongosh/bin/mongosh.js" });
 
+            // Route mongosh OUT frames into the application log: stdout
+            // (print()/printjson output) as info, stderr as errors. The
+            // callback is invoked on this worker thread; sendLog already
+            // crosses into the main thread via the EventBus.
+            _shellAdapter->setOutputCallback(
+                [this](const robomongo::adapters::ShellOutput &out) {
+                    if (!out.stderrText.empty())
+                        sendLog(this, LogEvent::RBM_ERROR, out.stderrText);
+                    if (!out.stdoutText.empty())
+                        sendLog(this, LogEvent::RBM_INFO, out.stdoutText);
+                });
+
             constexpr int PING_INTERVAL_MSEC { 60 * 1000 };  // 60 seconds
             _timerId = startTimer(PING_INTERVAL_MSEC);
             _dbAutocompleteCacheTimerId = startTimer(30000);
@@ -148,6 +160,11 @@ namespace Robomongo
 
     MongoWorker::~MongoWorker()
     {
+        // Detach the output callback before teardown so no pending OUT frame
+        // can invoke this->sendLog on a partially destroyed worker.
+        if (_shellAdapter)
+            _shellAdapter->setOutputCallback(nullptr);
+
         if (_timerId != -1)
             killTimer(_timerId);
 

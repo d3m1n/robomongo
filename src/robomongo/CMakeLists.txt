@@ -48,6 +48,7 @@ set(CORE_SOURCES
     core/utils/QtUtils.cpp
     core/utils/StdUtils.cpp
     core/utils/Logger.cpp
+    core/utils/LogSink.cpp
     core/utils/BsonUtils.cpp
     core/bson_compat/bson_compat.cpp
     core/bson_compat/scripting_engine_shim.cpp

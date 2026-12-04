@@ -40,6 +40,12 @@ namespace Robomongo
         void showQueryWidgetProgressBar() const;
         void hideQueryWidgetProgressBar() const;
 
+        /**
+         * Opens the Logs dock (View -> Logs). Used by main() when the
+         * application is started with the --debug session argument.
+         */
+        void showLogsPanel();
+
     public Q_SLOTS:
         void manageConnections();
         void toggleOrientation();

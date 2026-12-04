@@ -878,7 +878,12 @@ namespace Robomongo
 
             try {
                 _app->openServer(selected, ConnectionPrimary);
-            } catch(const std::exception &) {
+            } catch(const std::exception &ex) {
+                // Keep the user-facing message generic, but persist the actual
+                // failure details in the application log (they may contain the
+                // server-side reason: auth, TLS, timeouts, ...).
+                sendLog(this, LogEvent::RBM_ERROR,
+                    "Cannot connect to MongoDB (" + selected->getFullAddress() + "): " + ex.what());
                 QString message = QString("Cannot connect to MongoDB (%1)").arg(QtUtils::toQString(selected->getFullAddress()));
                 QMessageBox::information(this, "Error", message);
             }
@@ -1113,6 +1118,11 @@ namespace Robomongo
     void MainWindow::toggleLogs(bool show)
     {
         _logDock->setVisible(show);
+    }
+
+    void MainWindow::showLogsPanel()
+    {
+        toggleLogs(true);
     }
 
     void MainWindow::connectToServer(QAction *connectionAction)
