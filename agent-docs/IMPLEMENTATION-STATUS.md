@@ -1,6 +1,6 @@
 # Implementation Status — Robo 3T Modernization
 
-**Last Updated:** 2026-12-04 (Task 17: shell cancellation/error handling/startup complete)  
+**Last Updated:** 2026-12-04 (Task 17 landed `0b98b4cf`; Task 23 SBOM done `0861ed27`; CPack packaging blocker fixed `25c04304` — ZIP verified, NSIS pending CI)  
 **Current Phase:** 5 — Windows Productization (Phases 0-4 complete)  
 **Branch:** `checkpoint/modernization-phase-2`
 
@@ -15,7 +15,7 @@
 | 2 — Foundation | **Complete** ✅ | `robo3t.exe` Release x64 builds + links clean: 0 errors, 23 warnings, 2.5 MB; MongoAdapter + ShellAdapter + DpapiCredentialStore integrated; **ALL smoke tests PASS on MongoDB 4.2/5.0/6.0/7.0/8.0/9.0** | — |
 | 3 — Database Compatibility | **Complete** ✅ | MongoAdapter CRUD/aggregate/explain/indexes/topology; UriParser; BSON shim for mongocxx 4.4; smoke ALL PASS 4.2-9.0 | — |
 | 4 — Shell Modernization | **Complete** ✅ | ShellAdapter production IShellAdapter; real interrupt (restart-preserving); fail-fast errors; undefined-completion fix; parity doc `18-SHELL-PARITY.md`; **extended smoke ALL PASS 4.2-9.0 (2026-12-04)** | ✓ subagent review |
-| 5 — Windows Productization | **In progress** | CPack NSIS+ZIP done; settings migration done; SBOM/licenses in progress; clean-machine validation pending (external) | — |
+| 5 — Windows Productization | **In progress** | CPack NSIS+ZIP done; settings migration done; **SBOM/licenses done (`0861ed27`: SPDX 2.3, 206 pkgs, notices installed into package)**; clean-machine validation pending (external) | — |
 | 6 — Release Candidate | Not started | — | — |
 | 7 — Public Release | Not started | — | — |
 

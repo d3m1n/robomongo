@@ -253,7 +253,52 @@ Fresh evidence after fixes (no other changes):
 - Note: one transient standalone smoke build failure (immediate retry, zero
   code change, succeeded; AV/file-lock suspected) — not reproducible.
 
+---
+
+## Session: Task 23 completion + CPack blocker fix (2026-12-04, continued)
+
+### CPack defect found and fixed (src/robomongo/CMakeLists.txt packaging section)
+
+**Symptom (RED):** `cpack --config CPackConfig.cmake` failed: "Problem reading CPack
+config file" (exit 1).
+
+**Root cause:** `set(CPACK_PACKAGING_INSTALL_PREFIX "C:\\")` - CPack re-serializes the
+value as `set(CPACK_PACKAGING_INSTALL_PREFIX "C:\")`; the trailing backslash escapes
+the closing quote in the CMake parser, leaving an unterminated string, so the whole
+generated config is unparseable. Additionally the section contained many invented
+CPACK_* variables that CPack silently ignores (CPACK_NSIS_SCRIPT pointing at an
+InnoSetup .iss file, CPACK_ZIP_*, CPACK_NSIS_EXTRA_ARGS, CPACK_NSIS_MENU_ADDRESS,
+CPACK_NSIS_ROOT_INSTALL_PATH with unescaped backslashes, a case-broken
+CPACK_NSIS_CREATE_UNINSTALLer, tripled CPACK_NSIS_URL_INFO_ABOUT), plus duplicate
+CPACK_NSIS_URL_INFO_ABOUT entries. Correction of the record: task 19 "packaging
+verified" had been validated with a manual 7z zip (old ci.yml), never with CPack.
+
+**Fix (GREEN):** removed the blocker line and all fictional variables; kept only real
+CPack variables (GENERATOR NSIS;ZIP, NSIS_DISPLAY_NAME, NSIS_URL_INFO_ABOUT, real
+NSIS product-name branding behind the icon-exists guard, RELEASE_NAME, version
+split). ZIP now uses the default relative prefix (portable layout).
+
+**Evidence:**
+- `cmake --build --target robo3t` (auto-reconfigure) exit 0; obsolete vars absent
+  from regenerated CPackConfig.cmake.
+- `cpack -C Release -G ZIP -B package` exit 0 -> package/RobomongoModern-2.0.0-win64.zip.
+- ZIP: 67 entries, 0 absolute paths; robo3t.exe (2710 KB), LICENSE, COPYRIGHT,
+  CHANGELOG, DESCRIPTION, bridge/bridge.js (runtime dependency of ShellAdapter),
+  Qt5Core.dll, OpenSSL DLLs, THIRD-PARTY-NOTICES.txt (668.5 KB) all present under
+  RobomongoModern-2.0.0-win64/.
+- NSIS generator could not be validated locally (makensis not installed); the
+  rewritten ci.yml packaging job runs NSIS+ZIP and requires a GitHub run for NSIS
+  evidence (recorded as pending CI validation).
+
 ### Deferred review findings (accepted, non-blocking)
+
+### Known pending external validations (2026-12-04)
+- CI pipeline (rewritten ci.yml: build-test, packaging NSIS+ZIP, sbom-license,
+  deploy): requires a GitHub push/run for evidence - cannot be executed locally.
+- NSIS installer generation: makensis not installed locally; ZIP validated
+  locally, NSIS validated via CI when available.
+- Task 21 (clean Windows 10/11 x64 validation): requires a clean machine /
+  user action; recorded in NEXT-ACTIONS as external.
 - interrupt() latency: kill (3 s) + restart (5 s start + 30 s ready) per
   session; StopScriptRequest loops sessions sequentially. Spec-mandated
   (session must stay usable); optional: tighter restart ready-wait or lazy

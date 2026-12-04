@@ -63,11 +63,11 @@ Evidence: `shell_adapter_smoke.cpp` extended (17 new/categorized checks) — RED
 
 | # | Task | Priority | Status |
 |---|------|----------|--------|
-| 19 | NSIS installer + Portable ZIP via CPack | Critical | **Done** — CPack configuration added; NSIS script template created; build and packaging verified; robo3t.exe 2.7 MB |
+| 19 | NSIS installer + Portable ZIP via CPack | Critical | **Done with correction (`25c04304`)** — original config was unparseable by CPack (unterminated string from `"C:\"` prefix + fictional CPACK_* vars); packaging had been validated with a manual 7z zip, not CPack. Fixed: real CPack vars only; CPack ZIP now produces package/RobomongoModern-2.0.0-win64.zip exit 0 (67 entries, relative layout, exe/licenses/notices/bridge.js included). NSIS evidence pending CI run (makensis not installed locally) |
 | 20 | Settings migration (legacy → modern) | High | **Done** — DpapiCredentialStore integrated in SettingsManager; legacy config file loading (0.8.5+) works; credential migration from SimpleCrypt to DPAPI implemented in `migrateFromLegacy()`; config file format version updated to 2.0; backward compatibility maintained |
 | 21 | Clean Windows 10/11 x64 validation | Critical | Not started |
-| 22 | Application identity & branding config | Medium | Not started |
-| 23 | Dependency/license/SBOM output | High | **In progress** — Generating license inventory and SBOM from vcpkg manifest |
+| 22 | Application identity & branding config | Medium | Not started — next local task; recommend single-owner session (parent session was concurrently active on Task 23 files on 2026-12-04; avoid parallel edits to the same CMake/install/branding files) |
+| 23 | Dependency/license/SBOM output | High | **Done** (`0861ed27`) — `build-scripts/generate-sbom.ps1` (SPDX 2.3 JSON + THIRD-PARTY-NOTICES.txt + packages.txt from vcpkg manifest install tree; exit 0: 206 packages, 202 licenses identified, 4 honest NOASSERTION); ci.yml sbom-license job rewired to the generator; THIRD-PARTY-NOTICES.txt installed into NSIS/ZIP package root (install-staging re-verified, SHA-256 identical). CI validation pending a GitHub run |
 
 ---
 
