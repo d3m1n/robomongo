@@ -60,11 +60,27 @@ install(
 
 # Install OpenSSL dynamic lib files
 if(SYSTEM_WINDOWS)
-    install(
-        FILES 
-        "${OpenSSL_DIR}/libssl-1_1-x64.dll"
-        "${OpenSSL_DIR}/libcrypto-1_1-x64.dll"
-        DESTINATION ${bin_dir})
+    # vcpkg OpenSSL 3.x runtime DLLs live in the installed tree's bin dir
+    # (e.g. libssl-3-x64.dll / libcrypto-3-x64.dll). Ship the release runtime
+    # regardless of build config (standard redistribution practice).
+    # NOTE: OpenSSL_VERSION is not set by vcpkg's config-mode find_package,
+    # so the check is based on the files actually being present.
+    file(GLOB _OPENSSL_RUNTIME_DLLS
+        "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin/libssl-*.dll"
+        "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin/libcrypto-*.dll")
+    if(_OPENSSL_RUNTIME_DLLS)
+        install(
+            FILES 
+            ${_OPENSSL_RUNTIME_DLLS}
+            DESTINATION ${bin_dir})
+    else()
+        # Legacy OpenSSL 1.1 layout (pre-vcpkg builds)
+        install(
+            FILES 
+            "${OpenSSL_DIR}/libssl-1_1-x64.dll"
+            "${OpenSSL_DIR}/libcrypto-1_1-x64.dll"
+            DESTINATION ${bin_dir})
+    endif()
 elseif(SYSTEM_MACOSX)
     install(
         FILES 
@@ -139,14 +155,22 @@ elseif(SYSTEM_WINDOWS)
         QMinimalIntegrationPlugin
         QOffscreenIntegrationPlugin)
 
-    # Qt WebEngine dependencies
-    install(DIRECTORY ${QT_RESOURCES_DIR} DESTINATION ${resources_dir})
-    install(FILES 
-                "${QT_BIN_DIR}/libEGL.dll"
-                "${QT_BIN_DIR}/libGLESv2.dll" 
-                "${QT_BIN_DIR}/opengl32sw.dll" 
-                "${QT_BIN_DIR}/QtWebEngineProcess.exe" 
-            DESTINATION ${bin_dir})
+    # Qt WebEngine / ANGLE dependencies - only present in legacy Qt SDK
+    # builds; absent from the vcpkg qt5-base stack, so install only what exists.
+    if(EXISTS "${QT_RESOURCES_DIR}")
+        install(DIRECTORY ${QT_RESOURCES_DIR} DESTINATION ${resources_dir})
+    else()
+        message(STATUS "Qt resources dir not present - skipped from install")
+    endif()
+    set(_QT_WIN_EXTRA_DLLS "")
+    foreach(_qt_dll_name libEGL.dll libGLESv2.dll opengl32sw.dll QtWebEngineProcess.exe)
+        if(EXISTS "${QT_BIN_DIR}${_qt_dll_name}")
+            list(APPEND _QT_WIN_EXTRA_DLLS "${QT_BIN_DIR}${_qt_dll_name}")
+        endif()
+    endforeach()
+    if(_QT_WIN_EXTRA_DLLS)
+        install(FILES ${_QT_WIN_EXTRA_DLLS} DESTINATION ${bin_dir})
+    endif()
 
     # Install Styles
     install(FILES "${QT_STYLES_DIR}/qwindowsvistastyle.dll" DESTINATION ${styles_dir})

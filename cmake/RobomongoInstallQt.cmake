@@ -34,9 +34,16 @@ function(install_qt_lib)
         endif()
 
         if (SYSTEM_WINDOWS)
-            # Install single DLL to lib directory
-            install(FILES ${qt_lib_dir}/${module_name}${CMAKE_SHARED_LIBRARY_SUFFIX}
-                    DESTINATION ${lib_dir})
+            # Install single DLL to lib directory.
+            # Skip modules that are not part of the current Qt runtime
+            # (e.g. Qt WebEngine/Quick are absent from the vcpkg qt5-base stack).
+            set(_qt_dll ${qt_lib_dir}/${module_name}${CMAKE_SHARED_LIBRARY_SUFFIX})
+            if(EXISTS "${_qt_dll}")
+                install(FILES ${_qt_dll}
+                        DESTINATION ${lib_dir})
+            else()
+                message(STATUS "Qt module ${module_name} not present in Qt runtime - skipped from install")
+            endif()
         endif()
 
     endforeach()

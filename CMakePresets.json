@@ -1,0 +1,145 @@
+﻿{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "win-common",
+      "hidden": true,
+      "description": "Shared Windows settings: vcpkg toolchain, triplet, and the shared install tree. Reuses the existing vcpkg install tree so no dependency is ever reinstalled or rebuilt; only a fast manifest verification runs.",
+      "toolchainFile": "D:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "VCPKG_INSTALLED_DIR": "D:/dev/robomongo-build/vcpkg_installed"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "vs2022-release",
+      "displayName": "VS 2022 Release (existing build tree, preserved workflow)",
+      "description": "Matches the existing D:/dev/robomongo-build cache (VS17 generator, x64, BuildTools instance, vcpkg manifest mode). The first reconfigure after adopting presets regenerates project files; later reconfigures are no-ops.",
+      "inherits": "win-common",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "D:/dev/robomongo-build",
+      "cacheVariables": {
+        "CMAKE_GENERATOR_INSTANCE": "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_INSTALL_PREFIX": "D:/dev/robomongo-build/install"
+      }
+    },
+    {
+      "name": "ninja-base",
+      "hidden": true,
+      "inherits": "win-common",
+      "generator": "Ninja",
+      "binaryDir": "${sourceParentDir}/robo3t-build-ninja"
+    },
+    {
+      "name": "ninja-release",
+      "displayName": "Ninja Release (FAST incremental development)",
+      "inherits": "ninja-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_INSTALL_PREFIX": "${sourceParentDir}/robo3t-build-ninja/install"
+      }
+    },
+    {
+      "name": "ninja-debug",
+      "displayName": "Ninja Debug",
+      "inherits": "ninja-base",
+      "binaryDir": "${sourceParentDir}/robo3t-build-ninja-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_INSTALL_PREFIX": "${sourceParentDir}/robo3t-build-ninja-debug/install"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "vs2022-release-fast",
+      "displayName": "FAST: build robo3t app target only (VS tree)",
+      "configurePreset": "vs2022-release",
+      "targets": ["robo3t"],
+      "configuration": "Release",
+      "jobs": 16
+    },
+    {
+      "name": "vs2022-release-adapters",
+      "displayName": "FAST: build robomongo_adapters library only (VS tree)",
+      "configurePreset": "vs2022-release",
+      "targets": ["robomongo_adapters"],
+      "configuration": "Release",
+      "jobs": 16
+    },
+    {
+      "name": "vs2022-release-tests",
+      "displayName": "FAST: build unit tests only (VS tree)",
+      "configurePreset": "vs2022-release",
+      "targets": ["robo_unit_tests"],
+      "configuration": "Release",
+      "jobs": 16
+    },
+    {
+      "name": "vs2022-release-all",
+      "displayName": "NORMAL/FULL: build all targets incrementally (VS tree)",
+      "configurePreset": "vs2022-release",
+      "configuration": "Release",
+      "jobs": 16
+    },
+    {
+      "name": "ninja-release-fast",
+      "displayName": "FAST: build robo3t app target only (Ninja Release)",
+      "configurePreset": "ninja-release",
+      "targets": ["robo3t"]
+    },
+    {
+      "name": "ninja-release-adapters",
+      "displayName": "FAST: build robomongo_adapters library only (Ninja Release)",
+      "configurePreset": "ninja-release",
+      "targets": ["robomongo_adapters"]
+    },
+    {
+      "name": "ninja-release-tests",
+      "displayName": "FAST: build unit tests only (Ninja Release)",
+      "configurePreset": "ninja-release",
+      "targets": ["robo_unit_tests"]
+    },
+    {
+      "name": "ninja-release-all",
+      "displayName": "NORMAL/FULL: build all targets incrementally (Ninja Release)",
+      "configurePreset": "ninja-release"
+    },
+    {
+      "name": "ninja-debug-all",
+      "displayName": "Build all targets (Ninja Debug)",
+      "configurePreset": "ninja-debug"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "vs2022-release",
+      "displayName": "Run unit tests (VS tree)",
+      "configurePreset": "vs2022-release",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "ninja-release",
+      "displayName": "Run unit tests (Ninja Release)",
+      "configurePreset": "ninja-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}
