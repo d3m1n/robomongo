@@ -549,6 +549,30 @@ Attempted to complete the first-run loop programmatically (EULA acceptance):
 
 ---
 
+## Session addendum 2: LogSink landed; RC assets refreshed with logging build (2026-12-05)
+
+- Parallel logging session landed its work itself (`7169c34b` feat logging
+  P0/P1/P2, `207095ea` docs reconciled + task 35 minimum-OS analysis:
+  minimum = Windows 10 x64; ISO/VM live test remains). This session had
+  independently verified the same bits: FAST build exit 0, ctest 10/10
+  (8 new LogSink/relay tests), GUI launch with windows, %TEMP%\robo3t.log
+  startup chain ending 'Startup complete' incl. a --debug session,
+  CLOSURE OK, smoke matrix ALL PASS 4.2-9.0.
+- Config-path correction recorded: settings live at
+  ~/.3T/robo-3t/2.0.0/robo3t.json (PROJECT_VERSION), not .../2.0/ as
+  BrandConfig comment suggested; earlier pre-seed experiment targeted the
+  wrong dir (test-plan scenario A2 unaffected).
+- RC refreshed for the logging build: cpack exit 0 (69 entries, closure OK
+  on 44 binaries), prepare-release exit 0 (sha256 f5bf6035...), draft
+  assets refreshed via gh release upload --clobber; notes updated
+  (persistent diagnostics highlight); release body re-set from the updated
+  notes file. Draft verified: isDraft=true, 5 assets, ZIP 41.1 MB.
+- Executed-first-run addendum: upgrade scenario (pre-seeded config) opens
+  the GUI skipping EULA; EULA acceptance itself needs human input (manual
+  plan scenario A2).
+
+---
+
 ## Session: logging implementation landed in working tree; statuses reconciled (2026-12-05)
 
 - Task 39 added to NEXT-ACTIONS: logging/diagnostics implemented + verified, UNCOMMITTED
