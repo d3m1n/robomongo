@@ -1,9 +1,8 @@
 # Implementation Status — Robo 3T Modernization
 
-**Last Updated:** 2026-12-04  
-**Current Phase:** 2 — Foundation (Complete)  
-**Branch:** `checkpoint/modernization-phase-2`  
-**Latest Commit:** `27033587`
+**Last Updated:** 2026-12-04 (Task 17: shell cancellation/error handling/startup complete)  
+**Current Phase:** 5 — Windows Productization (Phases 0-4 complete)  
+**Branch:** `checkpoint/modernization-phase-2`
 
 ---
 
@@ -14,9 +13,9 @@
 | 0 — Audit | **Complete** ✅ | `audit/` directory (10 deliverables); ADR-0001; feasibility probes | ✓ |
 | 1 — Feasibility | **Complete** ✅ | `poc/mongosh-ipc` 60/60 checks on 4.2-9.0; `poc/cxx-driver` builds via vcpkg, connects to 4.2.24/8.0.38/9.0.8 | ✓ |
 | 2 — Foundation | **Complete** ✅ | `robo3t.exe` Release x64 builds + links clean: 0 errors, 23 warnings, 2.5 MB; MongoAdapter + ShellAdapter + DpapiCredentialStore integrated; **ALL smoke tests PASS on MongoDB 4.2/5.0/6.0/7.0/8.0/9.0** | — |
-| 3 — Database Compatibility | Not started | — | — |
-| 4 — Shell Modernization | Not started | — | — |
-| 5 — Windows Productization | Not started | — | — |
+| 3 — Database Compatibility | **Complete** ✅ | MongoAdapter CRUD/aggregate/explain/indexes/topology; UriParser; BSON shim for mongocxx 4.4; smoke ALL PASS 4.2-9.0 | — |
+| 4 — Shell Modernization | **Complete** ✅ | ShellAdapter production IShellAdapter; real interrupt (restart-preserving); fail-fast errors; undefined-completion fix; parity doc `18-SHELL-PARITY.md`; **extended smoke ALL PASS 4.2-9.0 (2026-12-04)** | ✓ subagent review |
+| 5 — Windows Productization | **In progress** | CPack NSIS+ZIP done; settings migration done; SBOM/licenses in progress; clean-machine validation pending (external) | — |
 | 6 — Release Candidate | Not started | — | — |
 | 7 — Public Release | Not started | — | — |
 
@@ -57,6 +56,34 @@
 - **Replaces SimpleCrypt** — DPAPI (CryptProtectData/UnprotectData) for Windows
 - **Migration path** — `migrateFromLegacy()` returns manual re-entry for now
 - **Linked Crypt32.lib** — for DPAPI functions
+
+---
+
+## Phase 4 — Shell Modernization: Detailed Status (Task 17, 2026-12-04)
+
+### Root Causes Fixed (cancellation / error handling / startup)
+
+1. **interrupt() was closeSession()** — stopping a script (`StopScriptRequest`) destroyed every shell session. Now: kill bridge process + transparent restart for the same session (history/state preserved); session dropped only if restart fails. IShellAdapter interface and bridge.js protocol unchanged (`cancellationByProcessTermination`).
+2. **Process death waited out the full timeout** — `finished`/`errorOccurred` now set `processFailed` and wake `waitForResponse`: failures surface in ~127 ms instead of 30 s (RED 20003 ms → GREEN 127 ms, measured).
+3. **execute() threw on `undefined` completion values** — nlohmann `type_error.302` on JSON null (`print(...)`); type-guarded parsing added.
+4. **Hardcoded debug log `D:\shell_adapter_debug.log` removed** — all logs/errors now credential-free via `redactUri()` (security requirement).
+5. **Startup & lifecycle hardening** — missing bridge.js / bad executable / unreachable server produce clear fast errors; `killSession()` is a true force-kill (distinct from graceful `closeSession()`); `isRunning()` reflects real process states; SYS `fatal` frames fail pending requests; auth failure no longer leaks the started process.
+
+### Test evidence (extended `shell_adapter_smoke.cpp`, real servers)
+
+| Check group | Result |
+|---|---|
+| Session lifecycle + execution (regression) | PASS 4.2-9.0 |
+| interrupt preserves session + history, execute after | PASS 4.2-9.0 |
+| killSession removes session, isRunning false | PASS 4.2-9.0 |
+| Unknown-session execute fails fast | PASS (0 ms) |
+| process.exit(1) mid-request fails fast | PASS (127 ms) |
+| Bad executable fails fast with clear error | PASS (7 ms) |
+| Unreachable server fails with diagnostic | PASS |
+| print()/OUT-frame capture incl. undefined completion | PASS |
+| **Full matrix** | **ALL PASS 4.2.24 / 5.0.33 / 6.0.28 / 7.0.48 / 8.0.38 / 9.0.8** |
+
+Build: NORMAL level — all targets incremental 22.8 s (exit 0); CTest 2/2. Post-review fixes (waitForResponse timer/EventLoop destruction order, redactUri in failProcess, 4-path bridge error message) re-verified fresh: legacy-tree adapters rebuild exit 0; smoke matrix ALL PASS 4.2-9.0 (fail-fast 60-112 ms). Committed `0b98b4cf`; moc_ShellAdapter.cpp removed from git (build artifact), .gitignore updated. Deferred review findings recorded in EXECUTION-LOG.md.
 
 ---
 

@@ -1,9 +1,8 @@
 # Next Actions — Robo 3T Modernization
 
 **Updated:** 2026-12-04  
-**Current Phase:** 3 — Database Compatibility  
+**Current Phase:** 4 — Shell Modernization (Complete); 5 — Windows Productization (in progress)  
 **Branch:** `checkpoint/modernization-phase-2`  
-**Commit:** `9096d9b3`
 
 ---
 
@@ -33,13 +32,29 @@
 
 ---
 
-## Phase 4 — Shell Modernization
+## Phase 4 — Shell Modernization: COMPLETE
+
+### Task 17 — Cancellation, error handling, startup behavior (2026-12-04)
+
+Root-cause fixes in `ShellAdapter` (IShellAdapter interface unchanged; bridge protocol unchanged):
+
+1. **Real cancellation** — `interrupt()` was an alias of `closeSession()` (destroyed every session; `StopScriptRequest` killed all shells). Now: kill bridge process (protocol documents `cancellationByProcessTermination`) + transparent restart for the SAME session id, preserving history/state; session removed only if restart fails.
+2. **Fail-fast on process death** — `errorOccurred`/`finished` handlers set `processFailed` + wake `waitForResponse`; execute/startup errors surface in ~127 ms instead of the full 30 s timeout. Lost-wakeup window (death between send and wait) covered by keeping `processFailed` sticky across the reset.
+3. **`execute()` crash on `undefined` completion values fixed** — `json::value("value","")` threw nlohmann `type_error.302` on JSON null (e.g. every `print(...)` call); now type-guarded.
+4. **Security: credential-free logging** — hardcoded `D:\shell_adapter_debug.log` `fopen` debug logging removed; stderr/logs/errors pass through `redactUri()` (user:pass@ → user:***@).
+5. **Startup behavior** — clear errors for missing bridge.js, bad executable (fail fast), unreachable server (process-exit surfaced); `isRunning()` now reflects actual process states; `killSession()` is a true force-kill distinct from graceful `closeSession()`; SYS `fatal` frames fail the pending request; auth-failure no longer leaks the started process.
+
+Evidence: `shell_adapter_smoke.cpp` extended (17 new/categorized checks) — RED first (8 FAIL), then ALL PASS on MongoDB 4.2/5.0/6.0/7.0/8.0/9.0 (matrix exit 0); NORMAL build all targets 21.8 s exit 0; CTest 2/2. Code review APPROVE (subagent); 3 findings fixed and re-verified fresh (NORMAL 22.8 s exit 0, CTest 2/2, matrix ALL PASS 4.2-9.0); committed as `0b98b4cf`; deferred findings in `EXECUTION-LOG.md`.
+
+---
+
+## Phase 4 — Shell Modernization (historical)
 
 | # | Task | Priority | Status |
 |---|------|----------|--------|
 | 15 | Production `ShellProcessAdapter` (session mgmt, cred handoff) | Critical | **Done** — ShellAdapter fully implements IShellAdapter; production-ready for session management and credential handoff |
 | 16 | Preserve shell tabs, history, autocomplete UX | High | **Done** — ShellAdapter integrated in MongoWorker for script execution; legacy autocomplete preserved with ShellAdapter infrastructure |
-| 17 | Implement cancellation, error handling, startup behavior | High | **Partial** — interrupt()/killSession() implemented; error handling in place |
+| 17 | Implement cancellation, error handling, startup behavior | High | **Done** (`0b98b4cf`) — real interrupt() (kill+restart bridge, session/history preserved, IShellAdapter unchanged); fail-fast on process death (60-112 ms vs 30 s timeout); undefined-completion-value crash fixed; credential-free logging (hardcoded D:\ debug log removed); review fixes landed (waitForResponse destruction-order UB, redactUri at failMessage source); smoke ALL PASS on MongoDB 4.2/5.0/6.0/7.0/8.0/9.0 |
 | 18 | Document parity gaps vs legacy shell | Medium | **Done** — Comprehensive parity analysis in `agent-docs/18-SHELL-PARITY.md`; gaps identified, migration path defined |
 
 ---
