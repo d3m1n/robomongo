@@ -10,23 +10,20 @@
 
 | # | Task | Priority | Status | Owner |
 |---|------|----------|--------|-------|
-| 0 | Tooling: `opencode2-autocontinue` loaded twice (`Duplicate plugin ID`) | Critical | **Done** (commit `70599c22`, verified via `GET /api/plugin` — 1 active instance, 0 failed) | — |
-| 1 | Fix `MongoServer.cpp` std::stringstream operator<< error | Critical | **Done** (2026-12-04: `#include <sstream>` + shim `StringBuilder`; compiles) | — |
-| 2 | Fix remaining MD5 API usages in `MongoCollection.cpp`, `MongoDocument.cpp`, `MongoQueryInfo.cpp` | Critical | **Done** (2026-12-04: all `.cpp` in `DOMAIN/LEGACY` sets compile — 0 C-errors in build `20261204c`; MD5 shim + `digestToString` in place) | — |
-| 3 | Verify `BSONObjBuilder::append(BSONElement)` single-arg overload | High | **Done** (overload exists; `Notifier.cpp` `builder.append(id)` compiles) | — |
-| 4 | Achieve clean `robo3t.exe` build (Release x64) | Critical | **Done** (2026-12-04 01:25: `BUILD_EXIT=0`, `robo3t.exe` 2.4 MB, 0 errors / 23 warnings; log `build-robo3t-20261204g.log`; commit `d10af8f3` + link fixes) | — |
-
----
-
-## Next: Phase 2 adapter integration (unblocked by #4)
-
-| # | Task | Priority | Status | Dependencies |
-|---|------|----------|--------|--------------|
-| 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | Not started | #4 ✅ |
+| 0 | Tooling: `opencode2-autocontinue` loaded twice (`Duplicate plugin ID`) | Critical | **Done** (commit `70599c22`) | — |
+| 1-4 | bson shim v5 + clean `robo3t.exe` build | Critical | **Done** (`d10af8f3`, `c6fdf808`; 0 errors / link OK) | — |
+| 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | **In progress — first slice done** (2026-12-04): adapter compiled into `robomongo_adapters.lib`, bridge in `MongoWorker` (`buildConnectParams()` + `ensureMongoAdapter()`), `LoadDatabaseNames` goes through the adapter with legacy fallback; smoke test `mongo_adapter_smoke.cpp` **ALL PASS on MongoDB 4.2 / 8.0 / 9.0** (`build-adapter-smoke.ps1`, containers `rmg-smoke-42/80/90`) | — |
 | 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | Not started | #4 ✅ |
 | 7 | Migrate credential storage to `DpapiCredentialStore` | High | Not started | #5 |
-| 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | Not started | #5, #6 |
-| 9 | Add baseline automated tests (unit + integration) | High | Not started | #4 ✅ |
+| 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | **Started**: 4.2/8.0/9.0 smoke PASS (adapter CRUD); 5.0/6.0/7.0 pending same script | #5 |
+| 9 | Add baseline automated tests (unit + integration) | High | Smoke test added; gtest target pending | #4 ✅ |
+
+### Next steps for #5 (adapter integration slices)
+1. `LoadCollectionNames` through adapter (`listCollections`) → `MongoCollectionInfo` mapping.
+2. `getServerStatus`/`buildInfo` fields for `EstablishConnectionResponse` (version, storage engine).
+3. Wire `SshTunnelWorker` local endpoint into `ConnectParams.uri` (removes the SSH gate in `ensureMongoAdapter`).
+4. Migrate read paths: `LoadCollectionIndexesRequest` (`listIndexes`), collection stats.
+5. Write paths: insert/update/delete document requests.
 
 ---
 

@@ -9,11 +9,18 @@
 #include <optional>
 #include <variant>
 #include <chrono>
+#include <cstdint>
+#include <type_traits>
+#include <string_view>
 
 #include <bsoncxx/document/view.hpp>
 #include <bsoncxx/document/value.hpp>
 #include <bsoncxx/builder/basic/document.hpp>
 #include <bsoncxx/builder/basic/array.hpp>
+#include <bsoncxx/types.hpp>
+#include <bsoncxx/types/bson_value/view.hpp>
+#include <bsoncxx/types/bson_value/value.hpp>
+#include <bsoncxx/json.hpp>
 
 namespace robomongo {
 namespace adapters {
@@ -52,6 +59,22 @@ struct Result {
     }
 };
 
+// Explicit specialization: std::optional<void> is ill-formed, so the void
+// result carries no value member.
+template <>
+struct Result<void> {
+    bool ok = false;
+    std::string error;
+    std::string errorCategory;
+    int errorCode = 0;
+    std::string errorCodeName;
+
+    static Result<void> success() { Result r; r.ok = true; return r; }
+    static Result<void> failure(std::string msg, std::string cat = "unknown", int code = 0, std::string codeName = "") {
+        Result r; r.ok = false; r.error = std::move(msg); r.errorCategory = std::move(cat); r.errorCode = code; r.errorCodeName = std::move(codeName); return r;
+    }
+};
+
 // Connection parameters
 struct ConnectParams {
     std::string uri;
@@ -77,34 +100,64 @@ struct ConnectParams {
     std::optional<std::string> sshPassphrase;
 };
 
-// Document wrapper around bsoncxx::document::value/view
+// Document wrapper around bsoncxx::document::value/view.
+//
+// The view is NOT stored as a data member: copying a Document copies the
+// owned buffer, and a stale member view would keep pointing at the source
+// buffer (use-after-free waiting to happen). view() resolves it from the
+// current owner instead.
 struct Document {
-    bsoncxx::document::value owned;   // for owned documents (insert, update)
-    bsoncxx::document::view view;     // for read-only access
+    // Set when this Document owns its BSON bytes (insert/update payloads,
+    // command results). Empty for borrowed views.
+    std::optional<bsoncxx::document::value> owned;
+    // Valid only while `owned` is empty; do not persist past the source's lifetime.
+    bsoncxx::document::view borrowed;
 
-    Document() = default;
-    explicit Document(bsoncxx::document::value&& v) : owned(std::move(v)), view(owned.view()) {}
-    explicit Document(bsoncxx::document::view v) : view(v) {}
+    Document() : borrowed({}) {}
+    Document(bsoncxx::document::value&& v) : owned(std::move(v)) {}
+    explicit Document(bsoncxx::document::view v) : borrowed(v) {}
+
+    // Read-only access; resolves to the owned buffer when present.
+    bsoncxx::document::view view() const {
+        return owned ? owned->view() : borrowed;
+    }
 
     // Convert to canonical Extended JSON string
     std::string toCanonicalJson() const {
-        return bsoncxx::to_json(view, bsoncxx::ExtendedJsonMode::k_canonical);
+        return bsoncxx::to_json(view(), bsoncxx::ExtendedJsonMode::k_canonical);
     }
     // Convert to relaxed Extended JSON string
     std::string toRelaxedJson() const {
-        return bsoncxx::to_json(view, bsoncxx::ExtendedJsonMode::k_relaxed);
+        return bsoncxx::to_json(view(), bsoncxx::ExtendedJsonMode::k_relaxed);
     }
 
     // Access field by name (returns empty optional if missing/wrong type)
     template <typename T>
     std::optional<T> getField(std::string_view name) const {
-        auto elem = view[name];
+        auto elem = view()[name];
         if (!elem) return std::nullopt;
         try {
-            return elem.get_value().get<T>();
+            // bsoncxx bson_value::view exposes typed getters (get_int32,
+            // get_string, ...); dispatch over the small set of types the
+            // legacy code reads, with the widening the old driver did.
+            const auto v = elem.get_value();
+            if constexpr (std::is_same_v<T, std::string>) {
+                if (v.type() == bsoncxx::type::k_string) return std::string(v.get_string().value);
+            } else if constexpr (std::is_same_v<T, std::int32_t>) {
+                if (v.type() == bsoncxx::type::k_int32) return v.get_int32().value;
+            } else if constexpr (std::is_same_v<T, std::int64_t>) {
+                if (v.type() == bsoncxx::type::k_int64) return v.get_int64().value;
+                if (v.type() == bsoncxx::type::k_int32) return static_cast<std::int64_t>(v.get_int32().value);
+            } else if constexpr (std::is_same_v<T, double>) {
+                if (v.type() == bsoncxx::type::k_double) return v.get_double().value;
+                if (v.type() == bsoncxx::type::k_int32) return static_cast<double>(v.get_int32().value);
+            } else if constexpr (std::is_same_v<T, bool>) {
+                if (v.type() == bsoncxx::type::k_bool) return v.get_bool().value;
+            }
         } catch (...) {
             return std::nullopt;
         }
+        return std::nullopt;
     }
 };
 
@@ -126,7 +179,8 @@ struct UpdateOptions {
     std::optional<bool> upsert = false;
     std::optional<bool> bypassDocumentValidation = false;
     std::optional<Document> collation;
-    std::optional<Document> arrayFilters;
+    // Array filters are an array of filter documents by definition.
+    std::vector<Document> arrayFilters;
     std::optional<Document> hint;
     std::optional<Document> let;
 };

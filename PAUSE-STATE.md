@@ -1,23 +1,21 @@
 # PAUSE-STATE.md — Robo 3T Modernization Project
 
-**Дата:** 2026-12-04 (сборка успешна в 01:25)
+**Дата:** 2026-12-04 (03:30)
 **Ветка:** `checkpoint/modernization-phase-2`
-**Статус:** Phase 2 — Foundation: **`robo3t.exe` собран** (Release x64, 0 ошибок); следующий этап — интеграция адаптеров
+**Статус:** Phase 2 — Foundation: `robo3t.exe` собран (2.4 MB, 0 ошибок); **MongoAdapter интегрирован в MongoWorker и валидирован на реальных серверах 4.2/8.0/9.0**
 
 ---
 
-## Состояние сборки (обновлено 2026-12-04 01:25)
+## Состояние сборки (обновлено 2026-12-04 03:30)
 
 | Компонент | Статус |
 |---|---|
-| CMake configure | ✅ **УСПЕШНО** (configure-20261204.log) |
-| `robomongo_adapters.lib` | ✅ **СОБРАН** (3.4 MB) |
-| `ssh.lib` | ✅ собран (+ `ws2_32` в линк) |
-| `qscintilla.lib` | ✅ собран |
-| `qjson.lib` | ✅ собран |
-| vcpkg-зависимости (mongocxx 4.4.0, bsoncxx, OpenSSL 3.6.5, Qt5.15.19, boost, libssh2, gtest, fmt, nlohmann-json) | ✅ все установлены |
-| `robo3t.exe` | ✅ **СОБРАН**: `BUILD_EXIT=0`, 2 416 640 байт, 0 ошибок / 23 предупреждения — `build-scripts/build-robo3t-20261204g.log` |
-| Зависимости exe | bsoncxx DLL, libssh2, Qt5 (Network/Widgets/Gui/Core), VC runtime — стандартный набор для windeployqt на этапе productization |
+| CMake configure | ✅ **УСПЕШНО** |
+| `robomongo_adapters.lib` | ✅ **СОБРАН** (4.1 MB; включает `MongoAdapter.obj`) |
+| `ssh.lib` / `qscintilla.lib` / `qjson.lib` | ✅ собраны |
+| vcpkg-зависимости | ✅ все установлены |
+| `robo3t.exe` | ✅ **СОБРАН**: `BUILD_EXIT=0`, 2 523 136 байт, 0 ошибок — `build-robo3t-20261204l.log` |
+| MongoAdapter bridge | ✅ `MongoWorker` использует adapter для `listDatabases` (fallback на легаси); smoke-тест **ALL PASS** на MongoDB 4.2 / 8.0 / 9.0 (изолированные контейнеры rmg-smoke-42/80/90) |
 
 **Лог сборки:** `build-scripts/build-robo3t-20261204e.log`
 
@@ -92,6 +90,7 @@ cmake --build D:\dev\robomongo-build --config Release --target robo3t 2>&1 | `
 
 - **ADR-0001**: Замена легаси MongoDB-форка на mongocxx + mongosh — **Accepted**
 - **ADR-0002**: Legacy `mongo::` BSON через wrapper-шим — **Proposed** (implementation complete; compiles and links clean)
+- **MongoAdapter bridge**: mongocxx-адаптер встроен в `robomongo_adapters.lib`, `MongoWorker` использует его для `listDatabases` с fallback на легаси; валидирован smoke-тестом на реальных серверах 4.2/8.0/9.0 — инкрементальная интеграция без замены всех операций сразу
 
 ---
 
@@ -101,5 +100,7 @@ cmake --build D:\dev\robomongo-build --config Release --target robo3t 2>&1 | `
 70599c22 fix(tooling): remove duplicate plugin registration for opencode2-autocontinue
 11ad5d59 docs: record plugin fix in NEXT-ACTIONS and IMPLEMENTATION-STATUS
 d10af8f3 bson_compat v5: complete legacy BSONElement API surface; compile errors -> 0
-(следующий коммит) build: robo3t.exe links clean (inline-decl fix, ssh+ws2_32)
+c6fdf808 build: robo3t.exe links clean (Release x64, 2.4 MB, 0 errors)
+7eec923d docs: Phase 2 build complete — robo3t.exe links clean
+(следующий коммит) adapters: MongoAdapter compiled + MongoWorker bridge; smoke ALL PASS 4.2/8.0/9.0
 ```

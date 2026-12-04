@@ -18,11 +18,13 @@
 #include "robomongo/core/engine/ScriptEngine.h"
 #include "robomongo/core/EventBus.h"
 #include "robomongo/core/mongodb/MongoClient.h"
+#include "robomongo/core/adapters/MongoAdapter.h"
 #include "robomongo/core/settings/ConnectionSettings.h"
 #include "robomongo/core/settings/ReplicaSetSettings.h"
 #include "robomongo/core/settings/CredentialSettings.h"
 #include "robomongo/core/settings/SettingsManager.h"
 #include "robomongo/core/settings/SslSettings.h"
+#include "robomongo/core/settings/SshSettings.h"
 #include "robomongo/core/utils/BsonUtils.h"
 #include "robomongo/core/utils/Logger.h"
 #include "robomongo/core/utils/QtUtils.h"
@@ -331,16 +333,106 @@ namespace Robomongo
         return std::string();
     }
 
+    robomongo::adapters::ConnectParams MongoWorker::buildConnectParams() const
+    {
+        using robomongo::adapters::ConnectParams;
+        ConnectParams params;
+
+        // The modern driver takes a URI. The legacy settings model stores
+        // host/port separately, so assemble the canonical mongodb:// URI.
+        std::string host = _connSettings->serverHost();
+        const int port = _connSettings->serverPort();
+        if (host.find(':') != std::string::npos && host.find('[') == std::string::npos) {
+            host = "[" + host + "]";  // bare IPv6 literal needs brackets in a URI
+        }
+        params.uri = "mongodb://" + host + ":" + std::to_string(port) + "/";
+
+        if (_connSettings->hasEnabledPrimaryCredential()) {
+            auto const* cred = _connSettings->primaryCredential();
+            params.username = cred->userName();
+            params.password = cred->userPassword();
+            params.authDatabase = cred->databaseName();
+            if (!cred->mechanism().empty())
+                params.authMechanism = cred->mechanism();
+        }
+
+        auto const* ssl = _connSettings->sslSettings();
+        if (ssl->sslEnabled()) {
+            params.tlsEnabled = true;
+            params.tlsAllowInvalidCertificates = ssl->allowInvalidCertificates();
+            params.tlsAllowInvalidHostnames = ssl->allowInvalidHostnames();
+            if (ssl->usePemFile() && !ssl->pemKeyFile().empty())
+                params.tlsCertificateKeyFile = ssl->pemKeyFile();
+            if (!ssl->pemPassPhrase().empty())
+                params.tlsCertificateKeyFilePassword = ssl->pemPassPhrase();
+            if (!ssl->caFile().empty())
+                params.tlsCAFile = ssl->caFile();
+            if (!ssl->crlFile().empty())
+                params.tlsCRLFile = ssl->crlFile();
+        }
+
+        // NOTE: SSH-tunnelled connections are not handled by the adapter yet —
+        // the legacy tunnel owns the local endpoint, and rewiring it comes with
+        // the SshTunnelWorker integration. ensureMongoAdapter() gates on this.
+
+        return params;
+    }
+
+    robomongo::adapters::IMongoAdapter* MongoWorker::ensureMongoAdapter()
+    {
+        // SSH tunnels: the legacy tunnel owns the local endpoint; the adapter
+        // has no local forwarder until the SshTunnelWorker integration lands.
+        if (_connSettings->sshSettings()->enabled())
+            return nullptr;
+
+        if (!_mongoAdapter) {
+            try {
+                _mongoAdapter.reset(new robomongo::adapters::MongoAdapter());
+            } catch (const std::exception &ex) {
+                sendLog(this, LogEvent::RBM_WARN,
+                        std::string("MongoAdapter creation failed, falling back to legacy driver: ") + ex.what());
+                return nullptr;
+            }
+        }
+
+        if (!_mongoAdapter->isConnected()) {
+            auto result = _mongoAdapter->connect(buildConnectParams());
+            if (!result.ok) {
+                sendLog(this, LogEvent::RBM_WARN,
+                        "MongoAdapter connect failed (" + result.error + "), falling back to legacy driver");
+                return nullptr;
+            }
+        }
+        return _mongoAdapter.get();
+    }
+
     std::vector<std::string> MongoWorker::getDatabaseNamesSafe(EstablishConnectionRequest* event /*= nullptr*/)
     {
         std::set<std::string> dbNames;
         auto const primaryCredential { _connSettings->primaryCredential() };
 
         try {
-            boost::scoped_ptr<MongoClient> client(getClient());
-            std::vector<std::string> dbNamesFetched { client->getDatabaseNames() };
+            // Modern-driver path first: the adapter speaks mongocxx and
+            // reports the same database list. Falls back to the legacy
+            // driver when the bridge is unavailable (SSH tunnels) or fails.
+            std::vector<std::string> dbNamesFetched;
+            bool fetchedViaAdapter = false;
+            if (auto *adapter = ensureMongoAdapter()) {
+                auto result = adapter->listDatabases();
+                if (result.ok) {
+                    dbNamesFetched = std::move(*result.value);
+                    fetchedViaAdapter = true;
+                } else {
+                    sendLog(this, LogEvent::RBM_WARN,
+                            "MongoAdapter listDatabases failed (" + result.error + "), falling back to legacy driver");
+                }
+            }
+            if (!fetchedViaAdapter) {
+                boost::scoped_ptr<MongoClient> client(getClient());
+                dbNamesFetched = client->getDatabaseNames();
+            }
             dbNames = std::set<std::string> { dbNamesFetched.cbegin(), dbNamesFetched.cend() };
-        } 
+        }
         catch(const std::exception &ex) {
 #if defined(__clang__) 
 #pragma clang diagnostic push    

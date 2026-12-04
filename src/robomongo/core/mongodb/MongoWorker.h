@@ -13,6 +13,15 @@ class QThread;
 class QTimer;
 QT_END_NAMESPACE
 
+// Modern adapters live in a lower-case namespace (robomongo::adapters);
+// declared here so MongoWorker can hold the bridge behind the interface.
+namespace robomongo {
+namespace adapters {
+class IMongoAdapter;
+struct ConnectParams;
+}  // namespace adapters
+}  // namespace robomongo
+
 namespace Robomongo
 {
     class MongoClient;
@@ -141,6 +150,15 @@ namespace Robomongo
         std::vector<std::string> getDatabaseNamesSafe(EstablishConnectionRequest* event = nullptr);
         std::string getAuthBase() const;
 
+        // Builds modern-adapter connection parameters from the connection settings
+        // (URI, credentials, TLS). Used by the MongoAdapter bridge.
+        robomongo::adapters::ConnectParams buildConnectParams() const;
+
+        // Returns the MongoAdapter bridge, connecting it lazily on first use.
+        // Returns nullptr when the adapter cannot be used for this connection
+        // (e.g. SSH-tunnelled addresses, which the legacy path manages).
+        robomongo::adapters::IMongoAdapter* ensureMongoAdapter();
+
         // Returns a pair of DBClientBase* connection and error string
         std::pair<mongo::DBClientBase*, std::string> getConnection(bool mayReturnNull = false);
         MongoClient *getClient();
@@ -193,6 +211,10 @@ namespace Robomongo
 
         std::unique_ptr<mongo::DBClientConnection> _dbclient;
         std::unique_ptr<mongo::DBClientReplicaSet> _dbclientRepSet;
+
+        // Modern driver bridge (robomongo::adapters::MongoAdapter behind the
+        // interface). Connected lazily; operations migrate to it incrementally.
+        std::unique_ptr<robomongo::adapters::IMongoAdapter> _mongoAdapter;
 
         ConnectionSettings *_connSettings;
 

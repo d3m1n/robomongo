@@ -3,6 +3,8 @@ cmake_minimum_required(VERSION 3.17)
 
 set(ADAPTER_SOURCES
     IMongoAdapter.h
+    MongoAdapter.h
+    MongoAdapter.cpp
     IShellAdapter.h
     ICredentialStore.h
     DpapiCredentialStore.h
@@ -41,6 +43,7 @@ endif()
 # Install headers
 install(FILES
     IMongoAdapter.h
+    MongoAdapter.h
     IShellAdapter.h
     ICredentialStore.h
     DpapiCredentialStore.h
