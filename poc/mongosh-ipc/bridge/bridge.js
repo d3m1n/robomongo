@@ -784,6 +784,7 @@ var PROTOCOL_VERSION = 1;
   // Wait for the first REQ frame as a handshake before entering main loop.
   // This ensures the bridge is fully initialized and the event loop is running
   // before the C++ side sends authentication or other requests.
+  // Returns true = continue to mainLoop, false = stop (quit or stdin closed).
   async function waitForFirstRequest() {
     var line;
     while ((line = await nextFrame()) !== null) {
@@ -796,9 +797,17 @@ var PROTOCOL_VERSION = 1;
       }
       var trimmed = line.trim();
       if (!trimmed) continue;
+      // Inbound frames are tagged: "REQ <json>" — strip the tag before parsing
+      if (!trimmed.startsWith('REQ ')) {
+        emit('RES', {
+          id: null, sessionId: null, protocolVersion: PROTOCOL_VERSION, ok: false,
+          error: { category: 'protocol', message: 'expected REQ tag, got: ' + trimmed.slice(0, 4) }
+        });
+        continue;
+      }
       var req;
       try {
-        req = JSON.parse(trimmed);
+        req = JSON.parse(trimmed.slice(4));
       } catch (e) {
         emit('RES', {
           id: null, sessionId: null, protocolVersion: PROTOCOL_VERSION, ok: false,
@@ -817,12 +826,13 @@ var PROTOCOL_VERSION = 1;
         });
         continue;
       }
-      // Process the first request normally, then continue with mainLoop
-      if (await dispatch(req)) break;
-      return; // First request handled, now enter mainLoop
+      // Process the first request normally; dispatch returns true for quit
+      if (await dispatch(req)) return false; // quit received
+      return true; // First request handled, now enter mainLoop
     }
     // stdin closed before first request
     emit('SYS', { type: 'bye', protocolVersion: PROTOCOL_VERSION });
+    return false;
   }
 
   async function mainLoop() {
@@ -837,9 +847,17 @@ var PROTOCOL_VERSION = 1;
       }
       var trimmed = line.trim();
       if (!trimmed) continue;
+      // Inbound frames are tagged: "REQ <json>" — strip the tag before parsing
+      if (!trimmed.startsWith('REQ ')) {
+        emit('RES', {
+          id: null, sessionId: null, protocolVersion: PROTOCOL_VERSION, ok: false,
+          error: { category: 'protocol', message: 'expected REQ tag, got: ' + trimmed.slice(0, 4) }
+        });
+        continue;
+      }
       var req;
       try {
-        req = JSON.parse(trimmed);
+        req = JSON.parse(trimmed.slice(4));
       } catch (e) {
         emit('RES', {
           id: null, sessionId: null, protocolVersion: PROTOCOL_VERSION, ok: false,
@@ -864,7 +882,8 @@ var PROTOCOL_VERSION = 1;
   }
 
   startStdin();
-  waitForFirstRequest().then(function () {
+  waitForFirstRequest().then(function (shouldContinue) {
+    if (shouldContinue === false) return;
     mainLoop().catch(function (e) {
       emit('SYS', { type: 'fatal', error: errorObject(e) });
     });

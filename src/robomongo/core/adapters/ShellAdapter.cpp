@@ -7,6 +7,9 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QDebug>
+#include <QtGlobal>  // for QOverload
+#include <QTimer>
+#include <QEventLoop>
 
 #include <nlohmann/json.hpp>
 
@@ -199,10 +202,11 @@ Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& par
     }
     sp->process->setWorkingDirectory(mongoshDir);
     
-    // Force unbuffered I/O for node to ensure stdout is not buffered
+    // NOTE: no NODE_OPTIONS injection here. Node.js rejects unknown options in
+    // NODE_OPTIONS ("--unbuffered is not allowed in NODE_OPTIONS", exit code 9),
+    // which killed the bridge before it could emit SYS ready. node writes to
+    // pipes unbuffered at the fd level, so no unbuffered flag is needed.
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    env.insert("NODE_OPTIONS", "--unbuffered");
-    env.insert("PYTHONUNBUFFERED", "1");
     sp->process->setProcessEnvironment(env);
     
     {
@@ -396,6 +400,14 @@ Result<ShellExecuteResult> ShellAdapter::execute(
         result.isPromise = parsed.value("isPromise", false);
         result.exhausted = parsed.value("exhausted", false);
 
+        // Add to session history on success
+        {
+            std::lock_guard<std::mutex> lock(_sessionsMutex);
+            auto it = _sessions.find(sessionId);
+            if (it != _sessions.end()) {
+                it->second->session.history.push_back(code);
+            }
+        }
         return Result<ShellExecuteResult>::success(result);
     } catch (const std::exception& e) {
         return Result<ShellExecuteResult>::failure(std::string("JSON parse error on response: ") + e.what());
@@ -456,35 +468,31 @@ Result<void> ShellAdapter::sendRequest(SessionProcess& proc, const std::string& 
     return Result<void>::success();
 }
 
-Result<std::string> ShellAdapter::waitForResponse(SessionProcess& proc, std::chrono::milliseconds timeout) {
-    std::unique_lock<std::mutex> lock(proc.mutex);
-    proc.responseReady = false;
-    proc.pendingResponse.clear();
+Result<std::string> ShellAdapter::waitForResponse(SessionProcess& proc, std::chrono::milliseconds waitTimeout) {
+    // Reset response state under lock, then release before entering event loop
+    {
+        std::lock_guard<std::mutex> lock(proc.mutex);
+        proc.responseReady = false;
+        proc.pendingResponse.clear();
+    }
 
-    qDebug() << "waitForResponse: waiting for response, timeout:" << timeout.count() << "ms, buffer size:" << proc.buffer.size() << ", stderr:" << proc.stderrBuffer.size();
+    qDebug() << "waitForResponse: waiting for response, timeout:" << waitTimeout.count() << "ms";
 
     // QProcess signals need a running Qt event loop to be delivered.
     // Use QEventLoop with QTimer to pump events while waiting.
     QEventLoop eventLoop;
     QTimer timer;
     timer.setSingleShot(true);
-    timer.setInterval(timeout.count());
+    timer.setInterval(waitTimeout.count());
     QObject::connect(&timer, &QTimer::timeout, &eventLoop, &QEventLoop::quit);
     QObject::connect(&eventLoop, &QEventLoop::destroyed, [&timer]() { timer.stop(); });
-    
-    // Connect responseReady notification to quit the event loop
-    auto responseWatcher = [&proc, &eventLoop]() {
-        std::unique_lock<std::mutex> lock(proc.mutex);
-        if (proc.responseReady) {
-            eventLoop.quit();
-        }
-    };
     
     // We need to periodically check responseReady from the event loop
     QTimer pollTimer;
     pollTimer.setInterval(50);  // Check every 50ms
-    QObject::connect(&pollTimer, &QTimer::timeout, [&]() {
-        std::unique_lock<std::mutex> lock(proc.mutex);
+    // Qt5: use 4-arg connect with explicit context to resolve signal overload
+    QObject::connect(&pollTimer, &QTimer::timeout, &eventLoop, [&]() {
+        std::lock_guard<std::mutex> lock(proc.mutex);
         if (proc.responseReady) {
             eventLoop.quit();
         }
@@ -498,7 +506,8 @@ Result<std::string> ShellAdapter::waitForResponse(SessionProcess& proc, std::chr
     pollTimer.stop();
     timer.stop();
     
-    lock.lock();  // Re-acquire mutex
+    // Check result under lock
+    std::lock_guard<std::mutex> lock(proc.mutex);
     if (!proc.responseReady) {
         qDebug() << "waitForResponse: TIMEOUT - buffer:" << proc.buffer.c_str() << ", stderr:" << proc.stderrBuffer.c_str();
         return Result<std::string>::failure("Timed out waiting for response from mongosh process");

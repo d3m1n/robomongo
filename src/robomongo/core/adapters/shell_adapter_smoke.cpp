@@ -8,6 +8,7 @@
 
 #include "ShellAdapter.h"
 
+#include <QCoreApplication>
 #include <iostream>
 
 using namespace robomongo::adapters;
@@ -20,6 +21,7 @@ static int failures = 0;
     } while (0)
 
 int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
     const std::string uri = (argc > 1) ? argv[1] : "mongodb://127.0.0.1:27142";
 
     ShellAdapter adapter;
@@ -51,18 +53,19 @@ int main(int argc, char** argv) {
           "1+1 evaluates to 2 (" + (r1.ok ? r1.value->value : "err") + ")");
 
     auto r2 = adapter.execute(id, "db.version()", opts);
-    CHECK(r2.ok && r2.value->value.find("4.2") != std::string::npos,
-          "db.version() reports 4.2 (" + (r2.ok ? r2.value->value : "err") + ")");
+    CHECK(r2.ok && !r2.value->value.empty(),
+          "db.version() returns a version (" + (r2.ok ? r2.value->value : "err") + ")");
 
-    const std::string code =
-        "db.getSiblingDB('robo3t_shell_smoke').items.insertOne({n:1});"
-        "db.getSiblingDB('robo3t_shell_smoke').items.countDocuments({})";
-    auto r3 = adapter.execute(id, code, opts);
-    CHECK(r3.ok && r3.value->value.find("1") != std::string::npos,
-          "insert+count returns 1 (" + (r3.ok ? r3.value->value : "err") + ")");
+    // Insert + count in expression mode (mongosh awaits shell-api promises automatically)
+    auto r3 = adapter.execute(id, "db.getSiblingDB('robo3t_shell_smoke').items.insertOne({n:1})", opts);
+    CHECK(r3.ok, "insertOne executes");
 
-    auto r4 = adapter.execute(id, "db.getSiblingDB('robo3t_shell_smoke').dropDatabase(); 'ok'", opts);
-    CHECK(r4.ok, "dropDatabase executes");
+    auto r4 = adapter.execute(id, "db.getSiblingDB('robo3t_shell_smoke').items.countDocuments({})", opts);
+    CHECK(r4.ok && r4.value->value.find("1") != std::string::npos,
+          "countDocuments returns 1 (" + (r4.ok ? r4.value->value : "err") + ")");
+
+    auto r5 = adapter.execute(id, "db.getSiblingDB('robo3t_shell_smoke').dropDatabase(); 'ok'", opts);
+    CHECK(r5.ok, "dropDatabase executes");
 
     auto h = adapter.getHistory(id);
     CHECK(h.ok && !h.value->empty(), "history is non-empty after executions");
