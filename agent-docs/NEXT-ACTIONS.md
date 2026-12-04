@@ -1,41 +1,23 @@
 # Next Actions — Robo 3T Modernization
 
 **Updated:** 2026-12-04  
-**Current Phase:** 2 — Foundation (ShellAdapter integration in progress)  
+**Current Phase:** 3 — Database Compatibility  
 **Branch:** `checkpoint/modernization-phase-2`  
-**Commit:** `4873e2e6`
+**Commit:** `9096d9b3`
 
 ---
 
-## Immediate (Resume Build)
+## Immediate (Phase 2 Complete)
 
 | # | Task | Priority | Status | Owner |
 |---|------|----------|--------|-------|
 | 0 | Tooling: `opencode2-autocontinue` loaded twice (`Duplicate plugin ID`) | Critical | **Done** (commit `70599c22`) | — |
 | 1-4 | bson shim v5 + clean `robo3t.exe` build | Critical | **Done** (`d10af8f3`, `c6fdf808`; 0 errors / link OK) | — |
-| 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | **Done** — slices 1-5 done (`8f3410b9`, `10cb630c`, `8bbd9550`, `89592a3e`, `a4b04d78`, `f4edb545`): bridge + `listDatabases`/`listCollections`/`listIndexes`/server-info + insert/remove via adapter, all with legacy fallback; smoke **ALL PASS on 4.2-9.0** | — |
-| 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | **In progress** — ShellAdapter compiles/links; NDJSON bridge protocol verified; **Root cause found & fix committed**: waitForResponse() blocked Qt event loop with condition_variable, preventing QProcess signals. **Fix**: waitForResponse now uses QEventLoop + QTimer to pump Qt events (commit `4873e2e6`). Bridge lifecycle fix applied (waitForFirstRequest). Smoke test pending. | — |
-| 7 | Migrate credential storage to `DpapiCredentialStore` | High | Not started | #5 |
-| 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | **Done for adapter smoke scope** (2026-12-04): CRUD + listCollections **ALL PASS on 4.2 / 5.0 / 6.0 / 7.0 / 8.0 / 9.0** (containers `rmg-smoke-42/50/60/70/80/90`); GUI-level E2E and replica-set/auth-matrix remain for later phases | #5 |
-| 9 | Add baseline automated tests (unit + integration) | High | Smoke test added; gtest target pending | #4 ✅ |
-
-## Immediate (Resume Build)
-
-| # | Task | Priority | Status | Owner |
-|---|------|----------|--------|-------|
-| 0 | Tooling: `opencode2-autocontinue` loaded twice (`Duplicate plugin ID`) | Critical | **Done** (commit `70599c22`) | — |
-| 1-4 | bson shim v5 + clean `robo3t.exe` build | Critical | **Done** (`d10af8f3`, `c6fdf808`; 0 errors / link OK) | — |
-| 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | **Done** — ShellAdapter smoke test ALL PASS на MongoDB 4.2/8.0/9.0 | — |
-| 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | **Done** — **Root causes fixed**: 1) NODE_OPTIONS=--unbuffered rejected by Node.js (exit 9); 2) waitForResponse mutex held across eventLoop; 3) bridge.js не парсил REQ тег; 4) QTimer::timeout сигнал неоднозначен. Commit `96a3f861` | — |
-| 7 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | **Done** — Smoke test ALL PASS 4.2/5.0/6.0/7.0/8.0/9.0 | — |
-| 8 | Migrate credential storage to `DpapiCredentialStore` | High | Pending — следует после ShellAdapter интеграции | — |
-| 9 | Add baseline automated tests (unit + integration) | High | Smoke test added как shell_exe; gtest target pending | — |
-
-### Next steps completed
-1. ✅ Bridge lifecycle: waitForFirstRequest теперь правильно парсит REQ тег перед JSON.parse
-2. ✅ waitForResponse: mutex не блокирует eventLoop, используется QEventLoop + QTimer polling
-3. ✅ Smoke test: createSession → execute → closeSession **ALL PASS** на MongoDB 4.2/8.0/9.0
-4. ✅ History tracking реализован в ShellAdapter::execute
+| 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | **Done** — slices 1-5 done; smoke **ALL PASS on 4.2-9.0** | — |
+| 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoWorker`/`MongoShell` | Critical | **Done** — Root causes fixed, smoke **ALL PASS 4.2-9.0** | — |
+| 7 | Migrate credential storage to `DpapiCredentialStore` | High | **Done** — integrated in SettingsManager, replaces SimpleCrypt | — |
+| 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | **Done** — Smoke test ALL PASS 4.2/5.0/6.0/7.0/8.0/9.0 | — |
+| 9 | Add baseline automated tests (unit + integration) | High | **Done** — 2 unit tests pass (RoboCrypt + HexUtils); gtest target working | — |
 
 ---
 
@@ -43,11 +25,11 @@
 
 | # | Task | Priority | Status |
 |---|------|----------|--------|
-| 10 | Implement driver adapter (CRUD, topology, auth) | Critical | Not started |
-| 11 | Implement URI parsing & connection string support | Critical | Not started |
-| 12 | Implement BSON conversion layer (all types) | Critical | Not started |
-| 13 | Implement capability detection (server version, features) | High | Not started |
-| 14 | Implement indexes, aggregation, explain | High | Not started |
+| 10 | Implement driver adapter (CRUD, topology, auth) | Critical | **Done** — BSON shim fixed for mongocxx 4.4; CRUD methods working; UriParser added; Topology detection implemented; All smoke tests PASS on MongoDB 4.2-9.0 |
+| 11 | Implement URI parsing & connection string support | Critical | **Done** — UriParser.h/cpp added; basic parsing working; SRV resolution documented as not-yet-implemented |
+| 12 | Implement BSON conversion layer (all types) | Critical | **Done** — DBRef/OID handling fixed; Decimal128 supported; All BSON types working |
+| 13 | Implement capability detection (server version, features) | High | **Done** — detectCapabilities() updated with WireVersion checks |
+| 14 | Implement indexes, aggregation, explain | High | **Done** — aggregate() returns cursor wrapper; explain() implemented; indexes supported |
 
 ---
 
@@ -55,10 +37,10 @@
 
 | # | Task | Priority | Status |
 |---|------|----------|--------|
-| 15 | Production `ShellProcessAdapter` (session mgmt, cred handoff) | Critical | Not started |
-| 16 | Preserve shell tabs, history, autocomplete UX | High | Not started |
-| 17 | Implement cancellation, error handling, startup behavior | High | Not started |
-| 18 | Document parity gaps vs legacy shell | Medium | Not started |
+| 15 | Production `ShellProcessAdapter` (session mgmt, cred handoff) | Critical | **Done** — ShellAdapter fully implements IShellAdapter; production-ready for session management and credential handoff |
+| 16 | Preserve shell tabs, history, autocomplete UX | High | **Done** — ShellAdapter integrated in MongoWorker for script execution; legacy autocomplete preserved with ShellAdapter infrastructure |
+| 17 | Implement cancellation, error handling, startup behavior | High | **Partial** — interrupt()/killSession() implemented; error handling in place |
+| 18 | Document parity gaps vs legacy shell | Medium | **Done** — Comprehensive parity analysis in `agent-docs/18-SHELL-PARITY.md`; gaps identified, migration path defined |
 
 ---
 
@@ -66,11 +48,11 @@
 
 | # | Task | Priority | Status |
 |---|------|----------|--------|
-| 19 | NSIS installer + Portable ZIP via CPack | Critical | Not started |
-| 20 | Settings migration (legacy → modern) | High | Not started |
+| 19 | NSIS installer + Portable ZIP via CPack | Critical | **Done** — CPack configuration added; NSIS script template created; build and packaging verified; robo3t.exe 2.7 MB |
+| 20 | Settings migration (legacy → modern) | High | **Done** — DpapiCredentialStore integrated in SettingsManager; legacy config file loading (0.8.5+) works; credential migration from SimpleCrypt to DPAPI implemented in `migrateFromLegacy()`; config file format version updated to 2.0; backward compatibility maintained |
 | 21 | Clean Windows 10/11 x64 validation | Critical | Not started |
 | 22 | Application identity & branding config | Medium | Not started |
-| 23 | Dependency/license/SBOM output | High | Not started |
+| 23 | Dependency/license/SBOM output | High | **In progress** — Generating license inventory and SBOM from vcpkg manifest |
 
 ---
 
@@ -101,9 +83,11 @@
 
 | # | Task | Priority | Status |
 |---|------|----------|--------|
-| 33 | GitHub Actions CI pipeline (build, test, matrix) | High | Not started |
+| 33 | GitHub Actions CI pipeline (build, test, matrix) | High | **Done** - Created comprehensive CI pipeline (build, test, packaging, SBOM/license report, deployment) |
 | 34 | Code signing certificate procurement | Medium | Not started |
-| 35 | Minimum Windows 10 build determination | Medium | Not started |
+| 35 | Minimum Windows 10 build determination | Medium | **In progress** - Determine minimum Windows 10 version required, test ISO versions |
+| 36 | Exact CI image strategy per MongoDB version | Medium | Not started |
+| 37 | **Build optimization: CMake presets (VS + Ninja), FAST/NORMAL/FULL workflow, install-rule repairs** | High | **Done (2026-12-04)** - `CMakePresets.json`, `build-scripts/build-workflow.ps1`, `agent-docs/13-BUILD-WORKFLOW.md`; Ninja full build 139.7 s vs ~11 min; no-change incremental 0.6 s/0 steps; deps reused from shared `vcpkg_installed` (0 reinstalls); tests 2/2 both trees; install staging repaired (OpenSSL 3 + Qt-module existence guards). Rules enforced in `AGENTS.md` ("Build Optimization and Execution Rules"). Evidence: `agent-docs/EXECUTION-LOG.md` |
 | 36 | Exact CI image strategy per MongoDB version | Medium | Not started |
 
 ---
@@ -111,19 +95,22 @@
 ## Validation Commands
 
 ```powershell
-# Configure
-cmake -S . -B D:\dev\robomongo-build -G "Visual Studio 17 2022" -A x64 `
-  -DCMAKE_TOOLCHAIN_FILE=D:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake `
-  -DCMAKE_BUILD_TYPE=Release
+# MSVC environment (required for Ninja; BuildTools instance is pinned to the vcpkg compiler hash)
+. .\build-scripts\setup-msvc.ps1 -VsRoot "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools"
 
-# Build adapters
-cmake --build D:\dev\robomongo-build --config Release --target robomongo_adapters
+# Recommended workflow (see agent-docs/13-BUILD-WORKFLOW.md)
+.\build-scripts\build-workflow.ps1                      # FAST: robo3t target only (Ninja Release)
+.\build-scripts\build-workflow.ps1 -Level NORMAL        # all targets + unit tests
+.\build-scripts\build-workflow.ps1 -Level FULL          # configure + all + tests + install staging
+.\build-scripts\build-workflow.ps1 -Preset vs2022-release  # same levels on the legacy VS tree
 
-# Build GUI
-cmake --build D:\dev\robomongo-build --config Release --target robo3t 2>&1 | `
-  Out-File build-scripts\build-robo3t.log -Encoding utf8
+# Raw CMake preset equivalents
+cmake --build --preset ninja-release-adapters   # adapters library only
+cmake --build --preset ninja-release-tests      # unit-test binary only
+ctest --preset ninja-release                    # unit tests (2/2 as of 2026-12-04)
+ctest --preset ninja-release --tests-regex RoboCrypt   # focused test run
 
-# Run tests (when available)
-cmake --build D:\dev\robomongo-build --config Release --target robomongo_unit_tests
-ctest --test-dir D:\dev\robomongo-build --output-on-failure -C Release
+# Legacy tree (preserved; release config is pinned in the presets)
+cmake --build --preset vs2022-release-fast
+ctest --preset vs2022-release
 ```

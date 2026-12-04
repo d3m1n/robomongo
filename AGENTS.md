@@ -362,6 +362,64 @@ Completion gate:
 
 If any item is blocked, report work remains — do not claim completion.
 
+## Build Optimization and Execution Rules
+
+This section is MANDATORY for every agent and developer working in this repository. Its purpose is to eliminate wasted full rebuilds, redundant dependency operations, and unverified optimization claims.
+
+### Incremental build by default
+
+- Always use incremental builds during normal development.
+- Build only the affected targets (for example `robo3t`, `robomongo_adapters`, unit-test targets) instead of the entire project whenever possible.
+- Never rebuild the entire project after every source change.
+- Never use clean-first builds and never delete build directories as a routine operation. A clean rebuild is justified only when build-system evidence shows stale state that incremental rebuild cannot fix (for example a corrupted toolchain cache), and this justification must be recorded.
+- Preserve existing compiler and dependency caches (MSVC, vcpkg binary cache, CMake configure caches).
+
+### Build repetition prevention
+
+- Before starting a build, check whether source files, generated files, dependencies, or build configuration have actually changed since the last successful build (for example with `git status --short` and knowledge of the files just edited).
+- Do not repeat an identical successful build if nothing relevant has changed. Verify staleness instead of rebuilding.
+- Do not execute the same failed build command more than twice without investigating its root cause (this also enforces section 13.2).
+- After a failed build, read the actual compiler/linker error, identify the cause, apply a targeted fix, and only then retry.
+- Never repeat a command simply because the previous result was unexpected.
+- Record the last successful build configuration (preset, build directory, generator, config) and the set of affected targets so subsequent agents reuse them instead of rediscovering them. Current state is tracked in `agent-docs/13-BUILD-WORKFLOW.md`.
+
+### Dependency management
+
+- Do not run `vcpkg install` manually if dependency manifests (`vcpkg.json`), triplets, overlays, and toolchain configuration have not changed and dependencies are already installed. In manifest mode, CMake re-checks the manifest automatically on configure.
+- Reuse the vcpkg binary cache (`%LOCALAPPDATA%\vcpkg\archives` by default on Windows) for all installs.
+- Do not reinstall or rebuild unchanged dependencies.
+- Never delete dependency caches (`vcpkg_installed` trees, vcpkg binary archives, compiler caches) without explicit technical justification recorded in the execution log.
+
+### Verification levels
+
+Three verification levels are defined. Select the cheapest level that validates the change.
+
+**FAST** (default development mode)
+- Build only affected targets.
+- Run focused tests related to the changes.
+- No full rebuild.
+- No unnecessary dependency installation.
+
+**NORMAL**
+- Incremental application build.
+- Run affected test suites.
+- Verify integration with dependent components (for example adapters library + application link).
+
+**FULL**
+- Full application build.
+- All relevant automated tests.
+- Packaging and release validation.
+- Use at logical milestones and before release, not after every edit.
+
+FAST is the default development mode. Escalate to NORMAL when crossing component boundaries and to FULL only at milestones, release preparation, or build-system changes.
+
+### Progress verification
+
+- Measure actual build duration (wall-clock) for each build performed.
+- Record what was rebuilt and what was reused.
+- Verify incremental builds actually skip unchanged compilation units (inspect build output: unchanged `.cpp` files must not be recompiled).
+- Never claim a build optimization without measurements taken on the real environment. Numbers without evidence are prohibited (see also section 7).
+
 ---
 
 **Final rule: Your job is to finish the project. Do not stop just because you have finished the current step.**
