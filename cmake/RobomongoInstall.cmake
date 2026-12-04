@@ -127,6 +127,8 @@ if(SYSTEM_WINDOWS)
         bz2.dll
         brotlidec.dll
         brotlicommon.dll
+        double-conversion.dll
+        pcre2-16.dll
     )
     set(_VCPKG_RUNTIME_FILES)
     foreach(_dll IN LISTS _VCPKG_RUNTIME_DLLS)

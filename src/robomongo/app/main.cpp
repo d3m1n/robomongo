@@ -54,9 +54,11 @@ int main(int argc, char *argv[], char** envp)
     serviceContext->setTransportLayer(
         std::make_unique<mongo::transport::TransportLayerASIO>(opts, nullptr)
     );
-    auto tlPtr = serviceContext->getTransportLayer();
+    // Typed getter (the non-template overload caused a startup AV; see
+    // service_context.h) - setup()/start() are safe no-op stubs here.
+    auto tlPtr = serviceContext->getTransportLayer<mongo::transport::TransportLayerASIO>();
     uassertStatusOK(tlPtr->setup());
-    uassertStatusOK(tlPtr->start());    
+    uassertStatusOK(tlPtr->start());
 
     // Initialize Qt application
     QApplication app(argc, argv);
