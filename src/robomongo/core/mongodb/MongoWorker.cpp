@@ -716,14 +716,34 @@ namespace Robomongo
     void MongoWorker::handle(InsertDocumentRequest *event)
     {
         try {
-            boost::scoped_ptr<MongoClient> client(getClient());
-    
-            if (event->overwrite())
+            if (event->overwrite()) {
+                // saveDocument = upsert by the document's _id. The adapter does
+                // not expose upsert; keep this on the legacy client (it is an
+                // edit-in-place path) and only route plain inserts through the
+                // adapter.
+                boost::scoped_ptr<MongoClient> client(getClient());
                 client->saveDocument(event->obj(), event->ns());
-            else
-                client->insertDocument(event->obj(), event->ns());
-
-            client->done();
+                client->done();
+            } else {
+                bool insertedViaAdapter = false;
+                if (auto *adapter = ensureMongoAdapter()) {
+                    auto doc = robomongo::adapters::Document(
+                        bsoncxx::document::value(event->obj().view()));
+                    auto result = adapter->insertOne(event->ns().databaseName(),
+                                                     event->ns().collectionName(), doc);
+                    if (result.ok) {
+                        insertedViaAdapter = true;
+                    } else {
+                        sendLog(this, LogEvent::RBM_WARN,
+                                "MongoAdapter insertOne failed (" + result.error + "), falling back to legacy driver");
+                    }
+                }
+                if (!insertedViaAdapter) {
+                    boost::scoped_ptr<MongoClient> client(getClient());
+                    client->insertDocument(event->obj(), event->ns());
+                    client->done();
+                }
+            }
             reply(event->sender(), new InsertDocumentResponse(this));
         } 
         catch(const std::exception &ex) {
@@ -735,11 +755,26 @@ namespace Robomongo
     void MongoWorker::handle(RemoveDocumentRequest *event)
     {
         try {
-            boost::scoped_ptr<MongoClient> client(getClient());
-
-            client->removeDocuments(event->ns(), event->query(), 
-                                    event->removeCount() == RemoveDocumentCount::ONE);
-            client->done();
+            bool removedViaAdapter = false;
+            if (auto *adapter = ensureMongoAdapter()) {
+                auto filter = robomongo::adapters::Document(
+                    bsoncxx::document::value(event->query().obj().view()));
+                auto result = event->removeCount() == RemoveDocumentCount::ONE
+                    ? adapter->deleteOne(event->ns().databaseName(), event->ns().collectionName(), filter)
+                    : adapter->deleteMany(event->ns().databaseName(), event->ns().collectionName(), filter);
+                if (result.ok) {
+                    removedViaAdapter = true;
+                } else {
+                    sendLog(this, LogEvent::RBM_WARN,
+                            "MongoAdapter remove failed (" + result.error + "), falling back to legacy driver");
+                }
+            }
+            if (!removedViaAdapter) {
+                boost::scoped_ptr<MongoClient> client(getClient());
+                client->removeDocuments(event->ns(), event->query(),
+                                        event->removeCount() == RemoveDocumentCount::ONE);
+                client->done();
+            }
 
             reply(event->sender(), new RemoveDocumentResponse(this, event->removeCount(), event->index()));
         } 
