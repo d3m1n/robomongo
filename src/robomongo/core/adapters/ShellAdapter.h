@@ -58,6 +58,7 @@ private:
     struct SessionProcess {
         ShellSessionId id = 0;
         ShellSession session;
+        ShellConnectParams params;  // kept so interrupt() can restart the bridge
         std::unique_ptr<QProcess> process;
         std::atomic<std::uint64_t> seq{0};
         std::string buffer;
@@ -67,6 +68,11 @@ private:
         std::string pendingResponse;
         bool responseReady = false;
         bool ready = false;
+        // Set by the errorOccurred/finished handlers so waitForResponse can
+        // fail fast instead of waiting out the full timeout after a crash.
+        // Stored redacted (see failProcess) — safe for GUI logs.
+        bool processFailed = false;
+        std::string failMessage;  // human-readable, credential-redacted
     };
 
     std::string _mongoshPath = "mongosh";
@@ -83,6 +89,17 @@ private:
     Result<void> sendRequest(SessionProcess& proc, const std::string& jsonReq);
     Result<std::string> waitForResponse(SessionProcess& proc, std::chrono::milliseconds timeout);
     void handleProcessOutput(SessionProcess& proc, const std::string& line);
+
+    // Starts (or restarts) the mongosh bridge process for an existing session:
+    // wires handlers, launches the process, waits for the SYS ready frame.
+    // Resets transient per-process state; preserves session id/history.
+    Result<void> startBridge(const std::shared_ptr<SessionProcess>& sp);
+    // Connects stderr/error/finished/stdout handlers for proc->process.
+    void wireProcessHandlers(const std::shared_ptr<SessionProcess>& sp);
+    // Marks the process failed and wakes any waitForResponse waiter.
+    static void failProcess(SessionProcess& proc, const std::string& message);
+    // Strips credentials from a mongodb:// URI for logging and error text.
+    static std::string redactUri(const std::string& uri);
 };
 
 }  // namespace adapters
