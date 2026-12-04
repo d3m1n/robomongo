@@ -433,34 +433,22 @@ set(BUILD_NUMBER ${BUILD_NUMBER} CACHE INTERNAL "")
 # ============================================================================
 # CPack packaging configuration
 # ============================================================================
+# NOTE: only real CPack variables are set here. Earlier revisions used
+# invented CPACK_* names (CPACK_NSIS_SCRIPT with an .iss InnoSetup file,
+# CPACK_ZIP_*, CPACK_NSIS_EXTRA_ARGS, ...) which CPack silently ignores, and
+# CPACK_PACKAGING_INSTALL_PREFIX "C:\\" whose trailing backslash escaped the
+# closing quote when CPack re-serialized CPackConfig.cmake, making the config
+# unparseable ("Problem reading CPack config file") - CPack never produced a
+# package with that configuration. See agent-docs/EXECUTION-LOG.md.
 set(CPACK_PROJECT_NAME ${PRODUCT_DISPLAY_NAME})
 set(CPACK_PROJECT_VERSION ${PROJECT_VERSION})
 
-# Installer configuration
 set(CPACK_GENERATOR "NSIS;ZIP")
-set(CPACK_NSIS_CREATE_UNINSTALLer TRUE)
 set(CPACK_NSIS_DISPLAY_NAME "${PRODUCT_INSTALLER_NAME}")
-set(CPACK_NSIS_MENU_ADDRESS "20")
-set(CPACK_NSIS_ROOT_INSTALL_PATH "C:\\Program Files\\${PRODUCT_EXECUTABLE_NAME}")
-set(CPACK_NSIS_UNINSTALL_ROOT_UNINSTALL_ONLY TRUE)
-set(CPACK_NSIS_MUI FINISH)
-set(CPACK_NSIS_MUI_WELCOME)
-set(CPACK_NSIS_EXTRA_ARGS " /SP-")
-
-# Portable ZIP configuration
-set(CPACK_ZIP_NAME ${PRODUCT_EXECUTABLE_NAME})
-set(CPACK_ZIP_ROOT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set(CPACK_ZIP_PACKET_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-set(CPACK_ZIP_COMPONENT_INSTALled_files TRUE)
-
-# Installer branding
-set(CPACK_NSIS_URL_INFO_ABOUT "${PRODUCT_URL}")
-set(CPACK_NSIS_URL_INFO_ABOUT "${PRODUCT_URL}")
 set(CPACK_NSIS_URL_INFO_ABOUT "${PRODUCT_URL}")
 
-# Set the installer logo if available
+# Installer branding (applied when the product icon is available)
 if(EXISTS "${CMAKE_SOURCE_DIR}/install/windows/${PRODUCT_EXECUTABLE_NAME}.ico")
-    set(CPACK_NSIS_MENU_NAME "${PRODUCT_INSTALLER_NAME}")
     set(CPACK_NSIS_INSTALLED_PRODUCT_NAME "${PRODUCT_INSTALLER_NAME}")
     set(CPACK_NSIS_UNINSTALLED_PRODUCT_NAME "${PRODUCT_INSTALLER_NAME}")
 endif()
@@ -471,11 +459,10 @@ set(CPACK_PACKAGE_VERSION_MAJOR ${PROJECT_VERSION_MAJOR})
 set(CPACK_PACKAGE_VERSION_MINOR ${PROJECT_VERSION_MINOR})
 set(CPACK_PACKAGE_VERSION_PATCH ${PROJECT_VERSION_PATCH})
 
-# Include NSIS script templates
-set(CPACK_NSIS_SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/cpack_nsis_script.iss")
-
-# Set the CPack output directory
-set(CPACK_PACKAGING_INSTALL_PREFIX "C:\\")
+# Portable ZIP uses the default relative install prefix (no
+# CPACK_PACKAGING_INSTALL_PREFIX override). NSIS installs under
+# $PROGRAMFILES64\<CPACK_PACKAGE_INSTALL_DIRECTORY> (CPack defaults;
+# renaming the install directory is tracked by task 22, branding).
 
 include(InstallRequiredSystemLibraries)
 include(CPack)
