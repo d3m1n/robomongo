@@ -591,3 +591,30 @@ Attempted to complete the first-run loop programmatically (EULA acceptance):
   winres.rc.in has NO supportedOS manifest (deferred recommendation).
 - Task 35 status: analysis Done locally; live ISO/VM confirmation remains external.
 - Independent review of uncommitted logging diff still in flight (read-only subagent).
+
+---
+
+## Session: CI runner/cache strategy prepared - DECISION REQUIRED (2026-12-05)
+
+The last locally actionable technical block: CI evidence (D-13/D-14/D-1) is
+blocked by infrastructure reality - a cold GH-hosted Windows runner must
+build ~186 vcpkg ports (~3-6+ h), beyond job timeouts. Prepared (commit
+`be3e84cf`):
+
+- ci.yml: `workflow_dispatch` trigger; vcpkg **x-gha binary caching**
+  (`VCPKG_BINARY_SOURCES=clear;x-gha,read-write` + step exporting
+  ACTIONS_CACHE_URL/ACTIONS_RUNTIME_TOKEN); vcpkg toolchain
+  actions/cache; per-port entries persist even when a job is killed, so a
+  series of dispatch runs gradually warms the cache.
+- `agent-docs/18-CI-RUNNER-AND-CACHE-STRATEGY.md`: honest cost analysis and
+  three options:
+  - A: warm hosted cache via 2-5 dispatch runs (~240-1200 billed Windows
+    minutes; free private-repo quota is 2000/mo at 2x multiplier);
+  - B (recommended): self-hosted runner on the dev machine - warm
+    vcpkg_installed already here, ~10-20 min/pipeline, zero minutes; needs
+    maintainer approval to install the runner service;
+  - C: defer CI until after clean-VM validation.
+- Next-ACTIONS 36a: DECISION REQUIRED (user).
+
+Nothing else locally actionable; LogSink polish remains the parallel
+session's in-flight work (docs/Logging*.md, LogSink.cpp/_test.cpp).
