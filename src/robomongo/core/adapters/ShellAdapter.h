@@ -61,6 +61,7 @@ private:
         std::unique_ptr<QProcess> process;
         std::atomic<std::uint64_t> seq{0};
         std::string buffer;
+        std::string stderrBuffer;
         std::mutex mutex;
         std::condition_variable cv;
         std::string pendingResponse;

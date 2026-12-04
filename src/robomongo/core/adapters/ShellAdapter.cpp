@@ -87,7 +87,28 @@ Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& par
     sp->session.lastActivity = sp->session.createdAt;
 
     sp->process = std::make_unique<QProcess>();
-
+    
+    // Capture stderr for debugging
+    QObject::connect(sp->process.get(), &QProcess::readyReadStandardError, [sp, this]() {
+        QByteArray data = sp->process->readAllStandardError();
+        std::string text = data.toStdString();
+        std::lock_guard<std::mutex> lock(sp->mutex);
+        sp->stderrBuffer += text;
+        qDebug() << "mongosh stderr:" << QString::fromStdString(text);
+    });
+    
+    QObject::connect(sp->process.get(), QOverload<QProcess::ProcessError>::of(&QProcess::errorOccurred), [sp, this](QProcess::ProcessError error) {
+        std::lock_guard<std::mutex> lock(sp->mutex);
+        sp->stderrBuffer += "ProcessError: " + std::to_string(static_cast<int>(error)) + "\n";
+        qDebug() << "mongosh process error:" << static_cast<int>(error);
+    });
+    
+    QObject::connect(sp->process.get(), QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), [sp, this](int exitCode, QProcess::ExitStatus exitStatus) {
+        std::lock_guard<std::mutex> lock(sp->mutex);
+        sp->stderrBuffer += "Process finished with exit code " + std::to_string(exitCode) + ", status " + std::to_string(static_cast<int>(exitStatus)) + "\n";
+        qDebug() << "mongosh process finished:" << exitCode << exitStatus;
+    });
+    
     // Build process command line
     QString program = QString::fromStdString(_mongoshPath);
     QStringList args;
@@ -99,7 +120,7 @@ Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& par
     args << "--quiet";
     args << "--file" << QString::fromStdString(_bridgeScriptPath);
     args << QString::fromStdString(params.uri);
-
+    
     // Setup output handlers
     QObject::connect(sp->process.get(), &QProcess::readyReadStandardOutput, [sp, this]() {
         QByteArray data = sp->process->readAllStandardOutput();
@@ -107,15 +128,15 @@ Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& par
         
         std::lock_guard<std::mutex> lock(sp->mutex);
         sp->buffer += text;
-
+        
         size_t pos;
         while ((pos = sp->buffer.find('\n')) != std::string::npos) {
             std::string line = sp->buffer.substr(0, pos);
             sp->buffer.erase(0, pos + 1);
-
+            
             if (!line.empty() && line.back() == '\r') line.pop_back();
             if (line.empty()) continue;
-
+            
             handleProcessOutput(*sp, line);
         }
     });
@@ -147,10 +168,38 @@ Result<ShellSessionId> ShellAdapter::createSession(const ShellConnectParams& par
         }
     }
     sp->process->setWorkingDirectory(mongoshDir);
-    if (!sp->process->waitForStarted(5000)) {
-        return Result<ShellSessionId>::failure("Failed to start mongosh process: " + sp->process->errorString().toStdString());
+    
+    {
+        FILE* logFile = fopen("D:\\shell_adapter_debug.log", "w");
+        if (logFile) {
+            fprintf(logFile, "Starting mongosh: %s\n", qUtf8Printable(program + " " + args.join(" ")));
+            fprintf(logFile, "Working directory: %s\n", qUtf8Printable(mongoshDir));
+            fprintf(logFile, "Environment PATH: %s\n", qUtf8Printable(qEnvironmentVariable("PATH")));
+            fclose(logFile);
+        }
     }
-
+    
+    sp->process->start(program, args);
+    
+    if (!sp->process->waitForStarted(5000)) {
+        FILE* logFile = fopen("D:\\shell_adapter_debug.log", "a");
+        if (logFile) {
+            fprintf(logFile, "Process state after waitForStarted: %d\n", sp->process->state());
+            fprintf(logFile, "Process error: %s\n", qUtf8Printable(sp->process->errorString()));
+            fclose(logFile);
+        }
+        return Result<ShellSessionId>::failure("Failed to start mongosh process: " + sp->process->errorString().toStdString() + " (state: " + std::to_string(static_cast<int>(sp->process->state())) + ")");
+    }
+    
+    {
+        FILE* logFile = fopen("D:\\shell_adapter_debug.log", "a");
+        if (logFile) {
+            fprintf(logFile, "Process started successfully, PID: %lld\n", sp->process->processId());
+            fprintf(logFile, "Process state after start: %d\n", sp->process->state());
+            fclose(logFile);
+        }
+    }
+    
     // Wait for ready frame
     auto readyRes = waitForResponse(*sp, std::chrono::seconds(10));
     if (!readyRes.ok) {
@@ -355,10 +404,14 @@ Result<std::string> ShellAdapter::waitForResponse(SessionProcess& proc, std::chr
     proc.responseReady = false;
     proc.pendingResponse.clear();
 
+    qDebug() << "waitForResponse: waiting for response, timeout:" << timeout.count() << "ms, buffer size:" << proc.buffer.size() << ", stderr:" << proc.stderrBuffer.size();
+
     if (!proc.cv.wait_for(lock, timeout, [&proc]() { return proc.responseReady; })) {
+        qDebug() << "waitForResponse: TIMEOUT - buffer:" << proc.buffer.c_str() << ", stderr:" << proc.stderrBuffer.c_str();
         return Result<std::string>::failure("Timed out waiting for response from mongosh process");
     }
 
+    qDebug() << "waitForResponse: got response:" << proc.pendingResponse.c_str();
     return Result<std::string>::success(proc.pendingResponse);
 }
 

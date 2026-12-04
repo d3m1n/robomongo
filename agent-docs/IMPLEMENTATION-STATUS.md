@@ -1,9 +1,9 @@
 # Implementation Status — Robo 3T Modernization
 
 **Last Updated:** 2026-12-04  
-**Current Phase:** 2 — Foundation (build complete; adapter integration next)  
+**Current Phase:** 2 — Foundation (ShellAdapter integration in progress)  
 **Branch:** `checkpoint/modernization-phase-2`  
-**Commit:** `c6fdf808` (robo3t.exe links clean)
+**Commit:** `0980c6d7` (engineering skills + AGENTS.md safeguards)
 
 ---
 
@@ -40,19 +40,21 @@
 | Legacy Find modules isolated | Complete | Moved to `cmake/legacy/` |
 | ADR-0002 documented | Proposed | Legacy `mongo::` BSON via wrapper shim |
 | `opencode2-autocontinue` plugin | Complete | Single auto-discovered instance (`source=local`, `status=active`); options from `.opencode/opencode2-autocontinue.json`. Duplicate `plugins` entry in `opencode.json` removed — see `agent-docs/EXECUTION-LOG.md` |
+| **Engineering skills + safeguards** | **Complete** | 10 skills in `.opencode/skills/`; AGENTS.md §13 enforces systematic debugging, TDD, verification gates, review workflow |
 | **MongoAdapter integration (slices 1-5)** | **Complete** | `listDatabases`, `listCollections`, `listIndexes`, server-info (version/storage), insert/remove via adapter with legacy fallback; **smoke ALL PASS on 4.2/5.0/6.0/7.0/8.0/9.0** |
 
 ### ✅ Resolved (2026-12-04)
 
 All compile errors from the 2026-12-03 pause are fixed — see `agent-docs/EXECUTION-LOG.md` ("Phase 2 build unblock" and "Phase 2 link success") for the full change table and evidence.
 
-### 📋 Next (adapter integration — unblocked)
+### 📋 Next (ShellAdapter integration — in progress)
 
-| Task | Depends On |
-|------|------------|
-| Integrate `ShellAdapter` in `MongoShell` | Clean `robo3t.exe` build ✅ |
-| Migrate credential storage to `DpapiCredentialStore` | Adapter integration ✅ |
-| Integration matrix (4.2→9.0) | Adapter integration ✅ |
+| Task | Depends On | Status |
+|------|------------|--------|
+| Fix ShellAdapter QProcess lifecycle (bridge exits after SYS ready) | Clean `robo3t.exe` build ✅ | **In progress** — root cause: bridge doesn't wait for first REQ |
+| Integrate `ShellAdapter` in `MongoShell` | Bridge stays alive | Pending |
+| Migrate credential storage to `DpapiCredentialStore` | Adapter integration ✅ | Pending |
+| Integration matrix (4.2→9.0) | Adapter integration ✅ | Pending |
 
 ---
 

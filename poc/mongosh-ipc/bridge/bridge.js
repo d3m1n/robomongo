@@ -781,6 +781,50 @@ var PROTOCOL_VERSION = 1;
     }
   });
 
+  // Wait for the first REQ frame as a handshake before entering main loop.
+  // This ensures the bridge is fully initialized and the event loop is running
+  // before the C++ side sends authentication or other requests.
+  async function waitForFirstRequest() {
+    var line;
+    while ((line = await nextFrame()) !== null) {
+      if (line === '__PROTOCOL_OVERFLOW__') {
+        emit('RES', {
+          id: null, sessionId: null, protocolVersion: PROTOCOL_VERSION, ok: false,
+          error: { category: 'protocol', message: 'request frame exceeds 64 MiB limit' }
+        });
+        continue;
+      }
+      var trimmed = line.trim();
+      if (!trimmed) continue;
+      var req;
+      try {
+        req = JSON.parse(trimmed);
+      } catch (e) {
+        emit('RES', {
+          id: null, sessionId: null, protocolVersion: PROTOCOL_VERSION, ok: false,
+          error: { category: 'serialization', message: 'malformed request frame' }
+        });
+        continue;
+      }
+      if (req.protocolVersion !== undefined && req.protocolVersion !== PROTOCOL_VERSION) {
+        emit('RES', {
+          id: req.id || null, sessionId: req.sessionId || null,
+          protocolVersion: PROTOCOL_VERSION, ok: false,
+          error: {
+            category: 'protocol',
+            message: 'protocol version mismatch: bridge=' + PROTOCOL_VERSION + ' request=' + req.protocolVersion
+          }
+        });
+        continue;
+      }
+      // Process the first request normally, then continue with mainLoop
+      if (await dispatch(req)) break;
+      return; // First request handled, now enter mainLoop
+    }
+    // stdin closed before first request
+    emit('SYS', { type: 'bye', protocolVersion: PROTOCOL_VERSION });
+  }
+
   async function mainLoop() {
     var line;
     while ((line = await nextFrame()) !== null) {
@@ -820,7 +864,11 @@ var PROTOCOL_VERSION = 1;
   }
 
   startStdin();
-  mainLoop().catch(function (e) {
+  waitForFirstRequest().then(function () {
+    mainLoop().catch(function (e) {
+      emit('SYS', { type: 'fatal', error: errorObject(e) });
+    });
+  }).catch(function (e) {
     emit('SYS', { type: 'fatal', error: errorObject(e) });
   });
 })();
