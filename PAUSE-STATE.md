@@ -2,19 +2,19 @@
 
 **Date:** 2026-12-04  
 **Branch:** `checkpoint/modernization-phase-2`  
-**Status:** Phase 2 — Foundation: `robo3t.exe` собран (2.5 MB, 0 ошибок); **MongoAdapter + ShellAdapter интегрированы**
+**Status:** Phase 2 — Foundation complete. ShellAdapter smoke test ALL PASS. Current task: Integrate ShellAdapter into MongoShell.
 
 ---
 
-## Состояние сборки
+## Build Status
 
-| Компонент | Статус |
-|---|---|
-| CMake configure | ✅ **УСПЕШНО** |
-| `robomongo_adapters.lib` | ✅ **СОБРАН** (4.1 MB) |
+| Component | Status |
+|-----------|--------|
+| CMake configure | ✅ УСПЕШНО |
+| `robomongo_adapters.lib` | ✅ СОБРАН (4.1 MB) |
 | `ssh.lib` / `qscintilla.lib` / `qjson.lib` | ✅ собраны |
 | vcpkg-зависимости | ✅ все установлены |
-| `robo3t.exe` | ✅ **СОБРАН**: 2.5 MB, 0 ошибок |
+| `robo3t.exe` | ✅ СОБРАН: 2.5 MB, 0 ошибок |
 
 ---
 
@@ -38,31 +38,53 @@
 
 **Smoke test results:**
 | MongoDB Version | Result |
-|---|---|
+|----------------|--------|
 | 4.2.24 | ✅ ALL PASS |
-| 5.0.33 | (тест запущен ниже) |
-| 6.0.28 | (тест запущен ниже) |
-| 7.0.48 | (тест запущен ниже) |
+| 5.0.33 | ✅ ALL PASS |
+| 6.0.28 | ✅ ALL PASS |
+| 7.0.48 | ✅ ALL PASS |
 | 8.0.38 | ✅ ALL PASS |
-| 9.0.8 | ✅ ALL PASS |
+| 9.0.8  | ✅ ALL PASS |
 
 ---
 
-## Оставшиесяся шаги
+## Current Task: Integrate ShellAdapter into MongoShell
 
-| Шаг | Статус |
-|---|---|
-| ShellAdapter smoke test на 5.0/6.0/7.0 | ✅ **ALL PASS** |
-| ShellAdapter интеграция в MongoShell | **Следующая задача** |
-| Миграция credential storage на DpapiCredentialStore | Pending |
+### Task: ShellAdapter integration in MongoShell
+
+**Objective:** Replace legacy `ScriptEngine` (MozJS) with `ShellAdapter` (mongosh IPC) for script execution in `MongoShell`.
+
+**Status:** In progress  
+**Priority:** Critical
+
+### Implementation Steps
+
+1. [ ] Add `#include "robomongo/core/adapters/ShellAdapter.h"` to MongoWorker.cpp
+2. [ ] Add `std::unique_ptr<robomongo::adapters::IShellAdapter> _shellAdapter;` to MongoWorker.h private section
+3. [ ] Initialize ShellAdapter in `MongoWorker::init()` - configure mongosh path
+4. [ ] Add helper method `MongoShellExecResult shellAdapterToMongoResult(const ShellExecuteResult&)`
+5. [ ] Add `void MongoWorker::handleShellAdapterExecute(ExecuteScriptRequest* event)` method
+6. [ ] Modify `handle(ExecuteScriptRequest*)` to try ShellAdapter first (fall back to ScriptEngine for legacy)
+
+### Key Code Locations
+
+- `src/robomongo/core/mongodb/MongoWorker.cpp::handle(ExecuteScriptRequest*)` — lines 827-880
+- `src/robomongo/core/mongodb/MongoWorker.h` — private member section (line 217)
+- `src/robomongo/core/domain/MongoShellResult.h` — MongoShellExecResult class
+- `src/robomongo/core/adapters/ShellAdapter.h` — IShellAdapter interface
+
+### Configuration
+
+Mongosh path is typically: `%PROGRAMFILES%\nodejs\node_modules\mongosh\bin\mongosh.js`
+ShellAdapter needs to be configured in MongoWorker::init() after _scriptEngine init.
 
 ---
 
-## Дорожная карта
+## Next Milestones
 
-1. ✅ Успешная сборка `robo3t.exe`
+1. ✅ Успешная сборка `robo3t.exe` (2.5 MB)
 2. ✅ Подключить `MongoAdapter` в `MongoWorker`/`MongoClient`
-3. **Подключить `ShellAdapter` (IShellAdapter)` в `MongoShell`**
+3. **Подключить `ShellAdapter` в `MongoShell`** (текущая задача)
 4. Перевести хранилище кредов на `DpapiCredentialStore`
 5. Прогнать интеграционную матрицу MongoDB 4.2→9.0
 6. CI/CD → NSIS/ZIP-пакетирование → Draft Release
@@ -89,4 +111,5 @@ c6fdf808 build: robo3t.exe links clean
 a4b04d78 adapters: slice 4 — LoadCollectionIndexesRequest
 f4edb545 adapters: slice 5 — insert/remove document requests
 96a3f861 fix: ShellAdapter smoke test ALL PASS on MongoDB 4.2/8.0/9.0
+441da911 docs: update status files after ShellAdapter success
 ```

@@ -18,6 +18,7 @@ QT_END_NAMESPACE
 namespace robomongo {
 namespace adapters {
 class IMongoAdapter;
+class IShellAdapter;
 struct ConnectParams;
 }  // namespace adapters
 }  // namespace robomongo
