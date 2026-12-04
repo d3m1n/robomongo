@@ -96,7 +96,9 @@ namespace Robomongo
         if (!_dbclient->runCommand(dbName, cmd.done(), result)) {
             std::string errStr = result.getStringField("errmsg");
             if (errStr.empty())
-                errStr = "Failed to get error message.";
+                errStr = "Failed to get error message. Reply: " +
+                         BsonUtils::jsonString(result, mongo::TenGen, 1,
+                                               Robomongo::DefaultEncoding, Robomongo::Utc);
 
             throw std::runtime_error(errStr);
         }
@@ -142,7 +144,9 @@ namespace Robomongo
         if (!_dbclient->runCommand(dbName, cmd.done(), result)) {
             std::string errStr = result.getStringField("errmsg");
             if (errStr.empty())
-                errStr = "Failed to get error message.";
+                errStr = "Failed to get error message. Reply: " +
+                         BsonUtils::jsonString(result, mongo::TenGen, 1,
+                                               Robomongo::DefaultEncoding, Robomongo::Utc);
 
             throw std::runtime_error(errStr);
         }

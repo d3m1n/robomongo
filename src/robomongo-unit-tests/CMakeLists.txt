@@ -31,6 +31,7 @@ add_executable(robo_unit_tests
     ${ROBO_SRC_DIR}/utils/RoboCrypt_test.cpp
     ${ROBO_SRC_DIR}/core/HexUtils_test.cpp
     ${ROBO_SRC_DIR}/core/bson_compat/bson_compat_test.cpp
+    ${ROBO_SRC_DIR}/core/adapters/MongoAdapter_test.cpp
     ${ROBO_SRC_DIR}/core/utils/LogSink_test.cpp
 )
 target_link_libraries(robo_unit_tests PRIVATE robo_unit_tests_impl)

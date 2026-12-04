@@ -149,7 +149,8 @@ namespace Robomongo
          */
         void send(Event *event);
 
-        std::vector<std::string> getDatabaseNamesSafe(EstablishConnectionRequest* event = nullptr);
+        std::vector<std::string> getDatabaseNamesSafe(EstablishConnectionRequest* event = nullptr,
+                                                      std::string *reasonOut = nullptr);
         std::string getAuthBase() const;
 
         // Builds modern-adapter connection parameters from the connection settings

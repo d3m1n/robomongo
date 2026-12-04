@@ -186,6 +186,22 @@ CapabilitySet detectCapabilities(mongocxx::database& adminDb) {
     } catch (...) { /* ignore */ }
     return caps;
 }
+
+// mongocxx requires exactly ONE driver instance per process, alive for the
+// whole process lifetime. Constructing it per adapter made the SECOND
+// connection fail with "cannot create a mongocxx::instance object if one has
+// already been created" (defect D-17) and let adapter destruction kill the
+// driver under the others. Create it once (magic static); tolerate a foreign
+// owner that already created one.
+void ensureDriverInstance()
+{
+    try {
+        static mongocxx::v_noabi::instance instance;
+    } catch (const std::exception &) {
+        // An instance already exists (created outside this class) — the
+        // driver is initialized and usable.
+    }
+}
 } // namespace
 
 // ============================================================================
@@ -194,9 +210,11 @@ CapabilitySet detectCapabilities(mongocxx::database& adminDb) {
 
 class MongoAdapter::Impl {
 public:
-    Impl() = default;
-    
-    mongocxx::v_noabi::instance instance;
+    Impl()
+    {
+        ensureDriverInstance();
+    }
+
     std::optional<mongocxx::uri> uri;
     std::optional<mongocxx::client> client;
     std::string currentAuthDb;

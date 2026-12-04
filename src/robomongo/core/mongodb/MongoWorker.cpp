@@ -282,12 +282,15 @@ namespace Robomongo
             }
 
             boost::scoped_ptr<MongoClient> client(getClient());
-            std::vector<std::string> const dbNames = getDatabaseNamesSafe(event);
+            std::string dbListReason;
+            std::vector<std::string> const dbNames = getDatabaseNamesSafe(event, &dbListReason);
 
             // If we do not have databases, it means that we are unable to
             // execute "listdatabases" command and we have nothing to show.
             if (dbNames.size() == 0)
-                throw std::runtime_error("Failed to execute \"listdatabases\" command.");
+                throw std::runtime_error(dbListReason.empty()
+                    ? "Failed to execute \"listdatabases\" command."
+                    : "Failed to execute \"listdatabases\" command: " + dbListReason);
 
             if (!_connSettings->isReplicaSet())
                 init(); // Init MongoWorker for single server (for replica set connections early init is used)
@@ -463,7 +466,8 @@ namespace Robomongo
         return _mongoAdapter.get();
     }
 
-    std::vector<std::string> MongoWorker::getDatabaseNamesSafe(EstablishConnectionRequest* event /*= nullptr*/)
+    std::vector<std::string> MongoWorker::getDatabaseNamesSafe(EstablishConnectionRequest* event /*= nullptr*/,
+                                                               std::string *reasonOut /*= nullptr*/)
     {
         std::set<std::string> dbNames;
         auto const primaryCredential { _connSettings->primaryCredential() };
@@ -511,6 +515,8 @@ namespace Robomongo
                 "Connection Settings window -> Authentication tab."
             };
             sendLog(this, LogEvent::RBM_WARN, ex.what() + hint, informUser);
+            if (reasonOut)
+                *reasonOut = ex.what();
         }
 
         if (_connSettings->credentialCount() > 0 &&
@@ -559,7 +565,11 @@ namespace Robomongo
             if (dbNames.size()) {
                 reply(event->sender(), new LoadDatabaseNamesResponse(this, dbNames));
             } else {
-                auto const errorStr{ "Failed to execute \"listdatabases\" command." };
+                std::string dbListReason;
+                getDatabaseNamesSafe(nullptr, &dbListReason);
+                auto const errorStr{ dbListReason.empty()
+                    ? "Failed to execute \"listdatabases\" command."
+                    : "Failed to execute \"listdatabases\" command: " + dbListReason };
                 reply(event->sender(), new LoadDatabaseNamesResponse(this, EventError(errorStr)));
             }
         } catch(const std::exception &ex) {
