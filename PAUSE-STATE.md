@@ -50,13 +50,20 @@
 
 | Шаг | Статус |
 |---|---|
-| Линковка `robo3t.exe` | ✅ **Успешна** (2.4 MB, 0 ошибок; см. «Линк-фиксы») |
+| Линковка `robo3t.exe` | ✅ **Успешна** (2.5 MB, 0 ошибок; см. «Линк-фиксы») |
 | MongoAdapter: compile + bridge + listDatabases | ✅ (commit `8f3410b9`; smoke ALL PASS 4.2/8.0/9.0) |
 | MongoAdapter: listCollections | ✅ (commit `10cb630c`) |
 | MongoAdapter: EstablishConnection server info | ✅ (commit `8bbd9550`) |
-| MongoAdapter: SshTunnel endpoint → adapter URI (снять SSH-gate) | Следующий шаг |
-| MongoAdapter: listIndexes / collection stats / write paths | Следующие шаги |
-| Интеграционная матрица MongoDB 5.0/6.0/7.0 (тот же smoke-скрипт) | Следующий шаг |
+| MongoAdapter: SSH-tunnelled single servers | ✅ (commit `89592a3e`) |
+| MongoAdapter: listIndexes | ✅ (commit `a4b04d78`) |
+| MongoAdapter: insert/remove document requests | ✅ (commit `f4edb545`) |
+| **MongoAdapter integration: COMPLETE** | ✅ **All slices 1-5 done** (smoke ALL PASS 4.2/5.0/6.0/7.0/8.0/9.0) |
+| ShellAdapter: compile/link | ✅ (in `robomongo_adapters.lib`) |
+| ShellAdapter: bridge protocol verified | ✅ (NDJSON frames, real mongosh 2.4.2) |
+| ShellAdapter: QProcess lifecycle fix | ❌ **Paused** — bridge exits after `SYS ready` frame (race in QProcess lifecycle) |
+| ShellAdapter: QProcess lifecycle fix | ⏳ **Next** — fix QProcess lifecycle / bridge readiness wait |
+| ShellAdapter: listIndexes / execute / insert / remove | ⏳ **Next** after QProcess fix |
+| Интеграционная матрица MongoDB 5.0/6.0/7.0 (тот же smoke-скрипт) | ✅ **Complete** — ALL PASS 4.2/5.0/6.0/7.0/8.0/9.0 |
 | ShellAdapter интеграция в MongoShell | После adapter slices |
 
 ---

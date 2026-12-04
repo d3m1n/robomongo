@@ -13,7 +13,7 @@
 |-------|--------|----------|----------|
 | 0 — Audit | **Complete** ✅ | `audit/` directory (10 deliverables); ADR-0001; feasibility probes | ✓ |
 | 1 — Feasibility | **Complete** ✅ | `poc/mongosh-ipc` 60/60 checks on 4.2-9.0; `poc/cxx-driver` builds via vcpkg, connects to 4.2.24/8.0.38/9.0.8 | ✓ |
-| 2 — Foundation | **Build complete** 🟢 | `robo3t.exe` Release x64 builds + links clean: 0 errors, 23 warnings, 2 416 640 bytes (2026-12-04 01:25, `build-robo3t-20261204g.log`); adapters lib builds; BSON shim v5; adapter integration next | — |
+| 2 — Foundation | **Build complete** 🟢 | `robo3t.exe` Release x64 builds + links clean: 0 errors, 23 warnings, 2 541 056 bytes (2026-12-04 05:10, `build-robo3t-20261204t.log`); adapters lib builds; BSON shim v5 complete; **MongoAdapter integration complete (slices 1-5): listDatabases, listCollections, listIndexes, server-info, insert/remove via adapter with legacy fallback**; adapter integration next | — |
 | 3 — Database Compatibility | Not started | — | — |
 | 4 — Shell Modernization | Not started | — | — |
 | 5 — Windows Productization | Not started | — | — |
@@ -35,11 +35,12 @@
 | `BSONObjBuilder` full API | Complete | Streaming `<<` operator, all append overloads, sub-objects/arrays |
 | Legacy stub headers | Complete | `status.h`, `assert_util.h`, `parse_number.h`, `decimal128.h`, `strtoll.h`, `global_conn_pool.h`, `replica_set_monitor.h`, `pcrecpp.h`, `md5.hpp` |
 | `ServiceContext` transport layer | Fixed | `setTransportLayer(std::unique_ptr<T>)`, non-template `getTransportLayer()`, `uassertStatusOK(Status)` |
-| **`robo3t.exe` Release x64** | **Builds & links clean** | 0 errors / 23 warnings / 2 416 640 bytes; `build-robo3t-20261204g.log`, `BUILD_EXIT=0` (2026-12-04 01:25) |
+| **`robo3t.exe` Release x64** | **Builds & links clean** | 0 errors / 23 warnings / 2 541 056 bytes; `build-robo3t-20261204t.log`, `BUILD_EXIT=0` (2026-12-04 05:10) |
 | `NOMINMAX` / `WIN32_LEAN_AND_MEAN` | Applied globally | Resolves Windows/bsoncxx macro conflicts |
 | Legacy Find modules isolated | Complete | Moved to `cmake/legacy/` |
 | ADR-0002 documented | Proposed | Legacy `mongo::` BSON via wrapper shim |
 | `opencode2-autocontinue` plugin | Complete | Single auto-discovered instance (`source=local`, `status=active`); options from `.opencode/opencode2-autocontinue.json`. Duplicate `plugins` entry in `opencode.json` removed — see `agent-docs/EXECUTION-LOG.md` |
+| **MongoAdapter integration (slices 1-5)** | **Complete** | `listDatabases`, `listCollections`, `listIndexes`, server-info (version/storage), insert/remove via adapter with legacy fallback; **smoke ALL PASS on 4.2/5.0/6.0/7.0/8.0/9.0** |
 
 ### ✅ Resolved (2026-12-04)
 
@@ -49,10 +50,9 @@ All compile errors from the 2026-12-03 pause are fixed — see `agent-docs/EXECU
 
 | Task | Depends On |
 |------|------------|
-| Integrate `MongoAdapter` in `MongoWorker`/`MongoClient` | Clean `robo3t.exe` build ✅ |
 | Integrate `ShellAdapter` in `MongoShell` | Clean `robo3t.exe` build ✅ |
-| Migrate credential storage to `DpapiCredentialStore` | Adapter integration |
-| Integration matrix (4.2→9.0) | Adapter integration |
+| Migrate credential storage to `DpapiCredentialStore` | Adapter integration ✅ |
+| Integration matrix (4.2→9.0) | Adapter integration ✅ |
 
 ---
 

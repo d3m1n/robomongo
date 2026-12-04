@@ -285,3 +285,14 @@ Fixes after `d10af8f3`:
 | Validation | Adapter smoke re-run ALL PASS on all six server versions; scratch DBs dropped; `robo3t.exe` links clean — 2 541 056 bytes, `BUILD_EXIT=0` (`build-robo3t-20261204t.log`) |
 | Commit | `f4edb545` |
 
+---
+
+## ShellAdapter integration (mongosh IPC) — *paused*
+
+| Item | Detail |
+|------|--------|
+| Status | **Paused** — ShellAdapter compiles and links into `robomongo_adapters.lib`; NDJSON bridge protocol verified against real mongosh; but the QProcess lifecycle has a race where the bridge process exits immediately after emitting `SYS ready` (the bridge's `mainLoop` exits when stdin is closed or the first request isn't received fast enough). |
+| Root cause | The bridge script's `startStdin()` starts the stdin listener, but the first request must arrive before the event loop idles. In ShellAdapter, the auth request is sent *after* the ready frame is received, but the bridge may have already exited if the first request wasn't sent fast enough or if stdin/stdout pipes aren't flowing as expected. |
+| Next steps | 1. Add a `waitForReady` in the bridge that blocks until first `REQ` arrives (or extend the ready timeout). 2. Ensure stdin/stdout pipes don't buffer/close prematurely (increase QProcess timeout, verify pipe modes). 3. Once the bridge stays alive, the existing execute/listIndexes/insert/remove code in ShellAdapter should work. |
+| Scope | This is Phase 3/4 work — MongoAdapter (mongocxx) integration is complete and verified on 4.2/5.0/6.0/7.0/8.0/9.0. ShellAdapter integration is Phase 4. |
+
