@@ -562,15 +562,15 @@ static int handle_client_connections(struct rbm_session *connection, rbm_socket_
             ssh_log_error(connection, "Error when recv()");
         }
 
-        // In both these cases, close and cleanup connection
-//        rbm_socket_close(context->socket); // bye!
+        // In both these cases, close and cleanup this client's channel.
+        // NOTE: the listening socket and the SSH socket stay in the master
+        // set on purpose: after every client connection dies (e.g. a crashed
+        // mongosh), the tunnel must keep accepting NEW client connections,
+        // otherwise the whole connection becomes unusable until the user
+        // reconnects manually (defect: "collections don't open" after a
+        // transient remote drop).
         FD_CLR(context->socket, masterset); // remove from master set
         rbm_channel_close(context);
-
-        if (connection->channelssize == 0) {
-            FD_CLR(connection->localsocket, masterset); // remove from master set
-            FD_CLR(connection->sshsocket, masterset);   // remove from master set
-        }
 
         return result;
     }

@@ -861,11 +861,26 @@ namespace Robomongo
     void MongoWorker::handle(ExecuteScriptRequest *event)
     {        
         try {           
+            // The connection establish flow aborts before init() when early
+            // steps fail (e.g. listdatabases through a dead SSH tunnel),
+            // leaving a half-open worker where every script would fail with
+            // the misleading "Shell was not initialized". Retry the
+            // initialization once and report the REAL reason on failure.
+            if (!_scriptEngine) {
+                try {
+                    init();
+                } catch (const std::exception &initEx) {
+                    auto const error{ EventError(std::string("MongoDB Shell is not initialized: ") + initEx.what() +
+                        ". Reconnect the connection and try again.") };
+                    reply(event->sender(), new ExecuteScriptResponse(this, error));
+                    return;
+                }
+            }
+
             // Check if we have a connection
-            if(!_scriptEngine ||
-               (_connSettings->isReplicaSet() && !_dbclientRepSet)) {
+            if((_connSettings->isReplicaSet() && !_dbclientRepSet)) {
                 auto const error{
-                    EventError("MongoDB Shell was not initialized or connection failure")
+                    EventError("Not connected to the replica set. Reconnect the connection and try again.")
                 };
                 reply(event->sender(), new ExecuteScriptResponse(this, error));
                 return;
