@@ -270,8 +270,35 @@ namespace Robomongo
 
             resetGlobalSSLparams();
 
-            auto connInfo = ConnectionInfo(_connSettings->getFullAddress(), dbNames, client->getVersion(), 
-                                           client->dbVersionStr(), client->getStorageEngineType(), event->uuid);
+            // Server version/storage-engine come from the modern adapter when
+            // it is connected (it already served listDatabases above); the
+            // legacy client fills them otherwise.
+            std::string dbVersionStr;
+            std::string storageEngine;
+            float version = 0.0f;
+            if (_mongoAdapter && _mongoAdapter->isConnected()) {
+                auto info = _mongoAdapter->getConnectionInfo();
+                if (info.ok && info.value->serverStatus) {
+                    dbVersionStr = info.value->serverStatus->version;
+                    version = atof(dbVersionStr.c_str());
+                }
+                auto status = _mongoAdapter->runCommand("admin",
+                    robomongo::adapters::Document(bsoncxx::builder::basic::make_document(
+                        bsoncxx::builder::basic::kvp("serverStatus", 1))));
+                if (status.ok) {
+                    if (auto se = status.value->view()["storageEngine"]; se && se.type() == bsoncxx::type::k_document)
+                        storageEngine = mongo::BSONObj(se.get_document().value).getField("name").String();
+                }
+            }
+            if (dbVersionStr.empty())
+                dbVersionStr = client->dbVersionStr();
+            if (version == 0.0f)
+                version = client->getVersion();
+            if (storageEngine.empty())
+                storageEngine = client->getStorageEngineType();
+
+            auto connInfo = ConnectionInfo(_connSettings->getFullAddress(), dbNames, version, 
+                                           dbVersionStr, storageEngine, event->uuid);
 
             // todo: two ctors for rep.set and single server.
             reply(event->sender(), new EstablishConnectionResponse(this, connInfo, event->connectionType, 
