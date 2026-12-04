@@ -3,7 +3,7 @@
 **Last Updated:** 2026-12-04  
 **Current Phase:** 2 — Foundation (ShellAdapter integration in progress)  
 **Branch:** `checkpoint/modernization-phase-2`  
-**Commit:** `0980c6d7` (engineering skills + AGENTS.md safeguards)
+**Commit:** `4873e2e6` (ShellAdapter QEventLoop fix + bridge lifecycle)
 
 ---
 
@@ -51,8 +51,10 @@ All compile errors from the 2026-12-03 pause are fixed — see `agent-docs/EXECU
 
 | Task | Depends On | Status |
 |------|------------|--------|
-| Fix ShellAdapter QProcess lifecycle (bridge exits after SYS ready) | Clean `robo3t.exe` build ✅ | **In progress** — root cause: bridge doesn't wait for first REQ |
-| Integrate `ShellAdapter` in `MongoShell` | Bridge stays alive | Pending |
+| Fix ShellAdapter QProcess lifecycle: waitForResponse blocks Qt event loop | Clean `robo3t.exe` build ✅ | **Done** — waitForResponse now uses QEventLoop + QTimer (commit `4873e2e6`) |
+| Bridge lifecycle: waitForFirstRequest in bridge.js | Bridge stays alive | **Done** — bridge waits for first REQ before mainLoop |
+| Run smoke test (createSession → execute → closeSession) | Bridge stays alive | **In progress** |
+| Integrate `ShellAdapter` in `MongoShell` | Smoke test passes | Pending |
 | Migrate credential storage to `DpapiCredentialStore` | Adapter integration ✅ | Pending |
 | Integration matrix (4.2→9.0) | Adapter integration ✅ | Pending |
 

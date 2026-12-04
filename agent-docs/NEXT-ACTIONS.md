@@ -3,7 +3,7 @@
 **Updated:** 2026-12-04  
 **Current Phase:** 2 — Foundation (ShellAdapter integration in progress)  
 **Branch:** `checkpoint/modernization-phase-2`  
-**Commit:** `0980c6d7`
+**Commit:** `4873e2e6`
 
 ---
 
@@ -14,7 +14,7 @@
 | 0 | Tooling: `opencode2-autocontinue` loaded twice (`Duplicate plugin ID`) | Critical | **Done** (commit `70599c22`) | — |
 | 1-4 | bson shim v5 + clean `robo3t.exe` build | Critical | **Done** (`d10af8f3`, `c6fdf808`; 0 errors / link OK) | — |
 | 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | **Done** — slices 1-5 done (`8f3410b9`, `10cb630c`, `8bbd9550`, `89592a3e`, `a4b04d78`, `f4edb545`): bridge + `listDatabases`/`listCollections`/`listIndexes`/server-info + insert/remove via adapter, all with legacy fallback; smoke **ALL PASS on 4.2-9.0** | — |
-| 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | **In progress** — ShellAdapter compiles/links; NDJSON bridge protocol verified; QProcess lifecycle race: bridge exits after `SYS ready` frame. Root cause identified: bridge doesn't wait for first `REQ` before starting main loop. Fix in progress. | — |
+| 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | **In progress** — ShellAdapter compiles/links; NDJSON bridge protocol verified; **Root cause found & fix committed**: waitForResponse() blocked Qt event loop with condition_variable, preventing QProcess signals. **Fix**: waitForResponse now uses QEventLoop + QTimer to pump Qt events (commit `4873e2e6`). Bridge lifecycle fix applied (waitForFirstRequest). Smoke test pending. | — |
 | 7 | Migrate credential storage to `DpapiCredentialStore` | High | Not started | #5 |
 | 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | **Done for adapter smoke scope** (2026-12-04): CRUD + listCollections **ALL PASS on 4.2 / 5.0 / 6.0 / 7.0 / 8.0 / 9.0** (containers `rmg-smoke-42/50/60/70/80/90`); GUI-level E2E and replica-set/auth-matrix remain for later phases | #5 |
 | 9 | Add baseline automated tests (unit + integration) | High | Smoke test added; gtest target pending | #4 ✅ |
@@ -26,15 +26,17 @@
 | 0 | Tooling: `opencode2-autocontinue` loaded twice (`Duplicate plugin ID`) | Critical | **Done** (commit `70599c22`) | — |
 | 1-4 | bson shim v5 + clean `robo3t.exe` build | Critical | **Done** (`d10af8f3`, `c6fdf808`; 0 errors / link OK) | — |
 | 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | **Done** — slices 1-5 done (`8f3410b9`, `10cb630c`, `8bbd9550`, `89592a3e`, `a4b04d78`, `f4edb545`): bridge + `listDatabases`/`listCollections`/`listIndexes`/server-info + insert/remove via adapter, all with legacy fallback; smoke **ALL PASS on 4.2-9.0** | — |
-| 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | **In progress** — ShellAdapter compiles/links; NDJSON bridge protocol verified; QProcess lifecycle race: bridge exits after `SYS ready` frame. Root cause identified: bridge doesn't wait for first `REQ` before starting main loop. Fix in progress. | — |
+| 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | **In progress** — ShellAdapter compiles/links; NDJSON bridge protocol verified; **Root cause found & fix committed**: waitForResponse() blocked Qt event loop with condition_variable, preventing QProcess signals. **Fix**: waitForResponse now uses QEventLoop + QTimer to pump Qt events (commit `4873e2e6`). Bridge lifecycle fix applied (waitForFirstRequest). Smoke test pending. | — |
 | 7 | Migrate credential storage to `DpapiCredentialStore` | High | Not started | #5 |
 | 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | **Done for adapter smoke scope** (2026-12-04): CRUD + listCollections **ALL PASS on 4.2 / 5.0 / 6.0 / 7.0 / 8.0 / 9.0** (containers `rmg-smoke-42/50/60/70/80/90`); GUI-level E2E and replica-set/auth-matrix remain for later phases | #5 |
 | 9 | Add baseline automated tests (unit + integration) | High | Smoke test added; gtest target pending | #4 ✅ |
 
 ### Next steps for #6 (ShellAdapter integration)
-1. Fix ShellAdapter QProcess lifecycle: ensure bridge process stays alive after `SYS ready` frame — **IN PROGRESS**: modify bridge.js to wait for first `REQ` before starting main loop, or increase ready timeout in ShellAdapter.
-2. Verify NDJSON framing with `node` + `mongosh.js` working directory.
-3. Once bridge stays alive, integrate `execute`/`listIndexes`/`insert`/`remove` paths into `MongoShell` (replace `ScriptEngine` path).
+1. **DONE** Bridge lifecycle: waitForFirstRequest added to bridge.js — bridge now waits for first REQ before entering mainLoop
+2. **DONE** waitForResponse root cause fixed — now uses QEventLoop + QTimer to pump Qt events while waiting (commit `4873e2e6`)
+3. **IN PROGRESS** Run smoke test to verify full pipeline works (createSession → execute → closeSession)
+4. Verify NDJSON framing with `node` + `mongosh.js` working directory
+5. Once bridge stays alive, integrate `execute`/`listIndexes`/`insert`/`remove` paths into `MongoShell` (replace `ScriptEngine` path)
 
 ---
 
