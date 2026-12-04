@@ -12,7 +12,7 @@
 |---|------|----------|--------|-------|
 | 0 | Tooling: `opencode2-autocontinue` loaded twice (`Duplicate plugin ID`) | Critical | **Done** (commit `70599c22`) | — |
 | 1-4 | bson shim v5 + clean `robo3t.exe` build | Critical | **Done** (`d10af8f3`, `c6fdf808`; 0 errors / link OK) | — |
-| 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | **In progress — slices 1-2 done** (`8f3410b9`, `10cb630c`): bridge + `listDatabases` + `listCollections` with legacy fallback; smoke **ALL PASS on 4.2/8.0/9.0** | — |
+| 5 | Integrate `MongoAdapter` (IMongoAdapter) in `MongoWorker`/`MongoClient` | Critical | **In progress — slices 1-5 done** (`8f3410b9`, `10cb630c`, `8bbd9550`, `89592a3e`, `a4b04d78`, `f4edb545`): bridge + `listDatabases`/`listCollections`/`listIndexes`/server-info + insert/remove via adapter, all with legacy fallback; smoke **ALL PASS on 4.2-9.0** | — |
 | 6 | Integrate `ShellAdapter` (IShellAdapter) in `MongoShell` | Critical | Not started | #4 ✅ |
 | 7 | Migrate credential storage to `DpapiCredentialStore` | High | Not started | #5 |
 | 8 | Run integration matrix: MongoDB 4.2, 5.0, 6.0, 7.0, 8.0, 9.0 | Critical | **Done for adapter smoke scope** (2026-12-04): CRUD + listCollections **ALL PASS on 4.2 / 5.0 / 6.0 / 7.0 / 8.0 / 9.0** (containers `rmg-smoke-42/50/60/70/80/90`); GUI-level E2E and replica-set/auth-matrix remain for later phases | #5 |
@@ -21,9 +21,10 @@
 ### Next steps for #5 (adapter integration slices)
 1. ~~`LoadCollectionNames` through adapter (`listCollections`)~~ ✅ (commit `10cb630c`).
 2. ~~`getServerStatus`/`buildInfo` fields for `EstablishConnectionResponse`~~ ✅ (commit `8bbd9550`).
-3. Wire `SshTunnelWorker` local endpoint into `ConnectParams.uri` (removes the SSH gate in `ensureMongoAdapter`).
-4. Migrate read paths: `LoadCollectionIndexesRequest` (`listIndexes`), collection stats.
-5. Write paths: insert/update/delete document requests.
+3. ~~SSH-tunnelled single servers served by the adapter~~ ✅ (commit `89592a3e`; replica sets still legacy until topology support).
+4. ~~`LoadCollectionIndexesRequest` (`listIndexes`)~~ ✅ (commit `a4b04d78`).
+5. ~~insert/remove document requests~~ ✅ (commit `f4edb545`; overwrite upsert stays legacy).
+6. Remaining: `updateOne` for edit-in-place, `ExecuteQueryRequest`/aggregation through the adapter, `getCollectionStats`, replica-set topology, and the `SshTunnelWorker` write-path.
 
 ---
 

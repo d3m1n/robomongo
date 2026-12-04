@@ -15,7 +15,7 @@
 | `ssh.lib` / `qscintilla.lib` / `qjson.lib` | ✅ собраны |
 | vcpkg-зависимости | ✅ все установлены |
 | `robo3t.exe` | ✅ **СОБРАН**: `BUILD_EXIT=0`, 2 523 136 байт, 0 ошибок — `build-robo3t-20261204l.log` |
-| MongoAdapter bridge | ✅ `MongoWorker` использует adapter для `listDatabases` (fallback на легаси); smoke-тест **ALL PASS** на MongoDB 4.2 / 8.0 / 9.0 (изолированные контейнеры rmg-smoke-42/80/90) |
+| MongoAdapter bridge | ✅ `MongoWorker` использует adapter для `listDatabases`, `listCollections`, `listIndexes`, server-info и insert/remove (fallback на легаси); smoke-тест **ALL PASS на MongoDB 4.2 / 5.0 / 6.0 / 7.0 / 8.0 / 9.0** (изолированные контейнеры rmg-smoke-42/50/60/70/80/90) |
 
 **Лог сборки:** `build-scripts/build-robo3t-20261204e.log`
 
@@ -92,7 +92,7 @@ cmake --build D:\dev\robomongo-build --config Release --target robo3t 2>&1 | `
 
 - **ADR-0001**: Замена легаси MongoDB-форка на mongocxx + mongosh — **Accepted**
 - **ADR-0002**: Legacy `mongo::` BSON через wrapper-шим — **Proposed** (implementation complete; compiles and links clean)
-- **MongoAdapter bridge**: mongocxx-адаптер встроен в `robomongo_adapters.lib`; `MongoWorker` использует его для `listDatabases`, `listCollections` и server-info в EstablishConnection (fallback на легаси); валидирован smoke-тестом на реальных серверах 4.2/8.0/9.0 — инкрементальная интеграция без замены всех операций сразу
+- **MongoAdapter bridge**: mongocxx-адаптер встроен в `robomongo_adapters.lib`; `MongoWorker` использует его для `listDatabases`, `listCollections`, `listIndexes`, server-info и insert/remove (fallback на легаси; SSH-туннели для одиночных серверов поддерживаются, реплика-сеты — легаси до поддержки топологии); валидирован smoke-тестом на реальных серверах 4.2/5.0/6.0/7.0/8.0/9.0 — инкрементальная интеграция без замены всех операций сразу
 
 ---
 
@@ -105,4 +105,7 @@ c6fdf808 build: robo3t.exe links clean (Release x64, 2.4 MB, 0 errors)
 8f3410b9 adapters: compile MongoAdapter into robomongo_adapters + MongoWorker bridge
 10cb630c adapters: slice 2 — LoadCollectionNames via MongoAdapter; smoke extended
 8bbd9550 adapters: slice 2b — EstablishConnection server info via MongoAdapter
+89592a3e adapters: slice 3 — adapter serves SSH-tunnelled single servers
+a4b04d78 adapters: slice 4 — LoadCollectionIndexesRequest via MongoAdapter
+f4edb545 adapters: slice 5 — insert/remove document requests via MongoAdapter
 ```

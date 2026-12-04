@@ -262,3 +262,26 @@ Fixes after `d10af8f3`:
 | Validation | Adapter smoke re-run ALL PASS on 4.2/8.0/9.0; `robo3t.exe` links clean — 2 527 744 bytes, `BUILD_EXIT=0` (`build-robo3t-20261204p.log`) |
 | Commit | `8bbd9550` |
 
+## MongoAdapter integration slice 3 (2026-12-04 04:15) — SSH-tunnelled single servers
+
+| Item | Detail |
+|------|--------|
+| Change | `App::continueOpenServer` already rewrites the `ConnectionSettings` clone that `MongoWorker` receives to the tunnel's local endpoint (`127.0.0.1:<localport>`), so the adapter can dial it like any other single server. The SSH gate in `ensureMongoAdapter()` narrowed to replica sets only (an SSH-tunnelled replica set keeps member host names only the legacy `DBClientReplicaSet` resolves) |
+| Commit | `89592a3e` |
+
+## MongoAdapter integration slice 4 (2026-12-04 04:20) — LoadCollectionIndexesRequest
+
+| Item | Detail |
+|------|--------|
+| Change | `adapters::IndexInfo` gains `background` (read from the index view); `handle(LoadCollectionIndexesRequest)` prefers `adapter->listIndexes()` and converts to the `Robomongo::IndexInfo` UI model (keys/weights rendered as relaxed Extended JSON, matching legacy TenGen output); legacy `getIndexes()` fallback |
+| Smoke | Extended with `listIndexes` checks (default `_id_` index, key spec present); **ALL PASS on 4.2 / 5.0 / 6.0 / 7.0 / 8.0 / 9.0** |
+| Commit | `a4b04d78` |
+
+## MongoAdapter integration slice 5 (2026-12-04 04:30) — insert/remove document requests
+
+| Item | Detail |
+|------|--------|
+| Change | `handle(InsertDocumentRequest)`: plain inserts through `adapter->insertOne()`; overwrite (`saveDocument`, upsert by `_id`) stays legacy (adapter lacks an upsert helper); `handle(RemoveDocumentRequest)`: `deleteOne`/`deleteMany` by remove count; both fall back to legacy with a warning log |
+| Validation | Adapter smoke re-run ALL PASS on all six server versions; scratch DBs dropped; `robo3t.exe` links clean — 2 541 056 bytes, `BUILD_EXIT=0` (`build-robo3t-20261204t.log`) |
+| Commit | `f4edb545` |
+
