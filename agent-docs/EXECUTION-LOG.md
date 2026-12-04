@@ -618,3 +618,13 @@ build ~186 vcpkg ports (~3-6+ h), beyond job timeouts. Prepared (commit
 
 Nothing else locally actionable; LogSink polish remains the parallel
 session's in-flight work (docs/Logging*.md, LogSink.cpp/_test.cpp).
+
+## Session: live-testing defects D-16/D-17/D-18 fixed (2026-12-05, commit b1a522f8)
+
+- User live-testing surfaced three defects (screenshots + %TEMP%\robo3t.log evidence):
+  D-16 bson_compat getField ctor throw on missing fields (SSH establish), D-17
+  mongocxx::instance per-adapter (second connection), D-18 missing error reasons.
+- TDD: MongoAdapter_test.cpp RED (second ctor threw) -> process-lifetime instance ->
+  GREEN (2/2). bson_compat_test.cpp RED (getField threw) -> eoo semantics -> GREEN (3/3).
+- Full suite 16/16; robo3t exit 0; install + closure OK; cpack + prepare-release + draft
+  assets refreshed (--clobber); pushed b1a522f8.

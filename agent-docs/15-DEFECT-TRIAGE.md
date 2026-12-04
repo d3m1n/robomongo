@@ -49,3 +49,17 @@ explicitly document as a limitation with justification) / **M**edium /
    limitation or a fix ticket).
 3. D-1/D-2 are the release gates; all others may ship as documented limitations
    for the RC.
+
+## Resolved during live-testing session (2026-12-05, commit b1a522f8 / 2cee607c)
+
+- **D-16 (High, RESOLVED)**: BSONObj::getField threw bsoncxx
+  'cannot return the type of uninitialized element: view is invalid: unset document::element'
+  for missing fields - broke SSH connection establish and masked server errors on ok:0
+  replies. Legacy contract restored (missing field = eoo element); 3 unit tests.
+- **D-17 (High, RESOLVED)**: mongocxx::instance was a per-adapter member - the second
+  connection failed with 'cannot create a mongocxx::instance object if one has already been
+  created'; adapter destruction killed the driver under others. One process-lifetime
+  instance (magic static, foreign-owner tolerant); 2 unit tests.
+- **D-18 (Medium, RESOLVED)**: 'Failed to execute listdatabases command' carried no reason
+  (getDatabaseNamesSafe swallowed the exception); reason now propagated to both error
+  replies. getUsers 'Failed to get error message.' fallback now includes the reply JSON.
