@@ -287,12 +287,55 @@ Fixes after `d10af8f3`:
 
 ---
 
-## ShellAdapter integration (mongosh IPC) — *paused*
+## Phase 2 — ShellAdapter Integration (2026-12-04) ✓
 
-| Item | Detail |
-|------|--------|
-| Status | **Paused** — ShellAdapter compiles and links into `robomongo_adapters.lib`; NDJSON bridge protocol verified against real mongosh; but the QProcess lifecycle has a race where the bridge process exits immediately after emitting `SYS ready` (the bridge's `mainLoop` exits when stdin is closed or the first request isn't received fast enough). |
-| Root cause | The bridge script's `startStdin()` starts the stdin listener, but the first request must arrive before the event loop idles. In ShellAdapter, the auth request is sent *after* the ready frame is received, but the bridge may have already exited if the first request wasn't sent fast enough or if stdin/stdout pipes aren't flowing as expected. |
-| Next steps | 1. Add a `waitForReady` in the bridge that blocks until first `REQ` arrives (or extend the ready timeout). 2. Ensure stdin/stdout pipes don't buffer/close prematurely (increase QProcess timeout, verify pipe modes). 3. Once the bridge stays alive, the existing execute/listIndexes/insert/remove code in ShellAdapter should work. |
-| Scope | This is Phase 3/4 work — MongoAdapter (mongocxx) integration is complete and verified on 4.2/5.0/6.0/7.0/8.0/9.0. ShellAdapter integration is Phase 4. |
+### Root Causes Investigated & Fixed
+
+1. **ShellAdapter `createSession` timeout**
+   - **Symptom**: Smoke test failed with "Timed out waiting for response from mongosh process"
+   - **Evidence**: `shell_adapter_debug.log` showed process started (PID 20824) but no "SYS ready" frame received
+   - **Root Cause**: `NODE_OPTIONS=--unbuffered` is rejected by Node.js 22.x (exit code 9), killing bridge before SYS ready
+   - **Fix**: Removed `NODE_OPTIONS` injection from ShellAdapter.cpp; node pipes are already unbuffered at fd level
+
+2. **`waitForResponse()` mutex deadlock**
+   - **Symptom**: process started, buffer empty, no stdout data delivered
+   - **Evidence**: QProcess signals not delivered when mutex held across blocking `eventLoop.exec()`
+   - **Root Cause**: `std::unique_lock<std::mutex> lock(proc.mutex)` held during entire waitForResponse, including event loop
+   - **Fix**: Reset response state under lock, then release before entering event loop; use QTimer polling with 4-arg connect
+
+3. **bridge.js JSON parsing error**
+   - **Symptom**: "malformed request frame" errors in stdout
+   - **Evidence**: `RES {"id":1,...ok":false,"error":{"category":"serialization"...}` 
+   - **Root Cause**: bridge.js `waitForFirstRequest()` and `mainLoop()` called `JSON.parse(trimmed)` on "REQ {...}" lines
+   - **Fix**: Added check for "REQ " prefix before parsing; parse `trimmed.slice(4)`
+
+4. **Qt5 signal overload ambiguity**
+   - **Symptom**: `QObject::connect` template errors for `QTimer::timeout`
+   - **Root Cause**: `timeout()` has overloads: `void()` and `void(int)`; 2-arg connect ambiguous
+   - **Fix**: Use 4-arg connect: `QObject::connect(&pollTimer, &QTimer::timeout, &eventLoop, [&]() { ... })`
+
+### Build Commands
+
+```powershell
+# Recompile adapters
+cmake --build D:\dev\robomongo-build --config Release --target robomongo_adapters
+
+# Rebuild smoke test
+. D:\MyProjects\robomongo\build-scripts\setup-msvc.ps1
+cl.exe /nologo /std:c++17 /EHsc /MD /utf-8 `
+    /I "D:\MyProjects\robomongo\src\robomongo\core\adapters" `
+    /I "D:\dev\robomongo-build\vcpkg_installed\x64-windows\include" `
+    ...
+```
+
+### Smoke Test Results
+
+```
+MongoDB 4.2.24: ALL PASS (11/11)
+MongoDB 5.0.33: ALL PASS (11/11)
+MongoDB 6.0.28: ALL PASS (11/11)
+MongoDB 7.0.48: ALL PASS (11/11)
+MongoDB 8.0.38: ALL PASS (11/11)
+MongoDB 9.0.8:  ALL PASS (11/11)
+```
 
