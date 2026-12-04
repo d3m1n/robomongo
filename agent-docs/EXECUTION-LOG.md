@@ -351,3 +351,20 @@ split). ZIP now uses the default relative prefix (portable layout).
   35 (Windows ISO testing), 36 (CI image strategy - GitHub-dependent).
 - Next local candidate after CI validation: 24/27 (freeze scope, changelog
   drafts) - recommended for a single-owner session.
+
+---
+
+## Session: first real GUI launch attempt - BLOCKER found; PAUSED by user (2026-12-04, evening)
+
+### Evidence
+- User screenshots: robo3t.exe System Error dialogs - 'double-conversion.dll was not found', 'pcre2-16.dll was not found' (Qt5Core imports missing from install whitelist).
+- dumpbin /dependents Qt5Core.dll -> libz.dll (staged), double-conversion.dll (MISSING), pcre2-16.dll (MISSING) + system.
+- Windows Event Log: APPCRASH 0xC0000005 in robo3t.exe @ offset 0x10458 (install build 0x6b12d560, 18:06) and @0x9d88 (older VS build 0x6b12ca9e, 17:51). Entry point RVA 0x179708 -> crash is not CRT startup. Root cause #2 unconfirmed - re-test after DLL fix.
+- CORRECTION of subagent session claim: 'E2E proof - app starts (6 s, 29.6 MB)' matches the DLL error dialog, not a working GUI (MainWindowHandle was never observed non-zero). No GUI evidence exists yet for Tasks 21/25.
+- Tooling: WinDbg installed via winget (1.2612.1001.0); cdb.exe not located in WindowsApps yet. No robo3t.pdb generated (Release without /Zi).
+
+### Commits
+- (subagent session) e463c66d install rules DLL closure + bridge; e8aa8f7d Task 22 branding; 3d265ae4 run-dev.ps1 + docs. Working tree clean at pause.
+
+### Resume
+- PAUSE-STATE.md 'EXACT resume steps' (add 2 DLLs, recursive closure verifier, GUI re-test, then 0xC0000005 if persists).
