@@ -476,6 +476,21 @@ split). ZIP now uses the default relative prefix (portable layout).
 - Parallel-session LogSink work remains uncommitted in the tree (its audit
   maps existing diagnostics; LogSink closes D-7 when landed). Not touched.
 
+### Upgrade-scenario result (2026-12-04, late - continued)
+- On the parallel session's LogSink build (their in-flight tree): BOM-free
+  pre-seeded config `{"acceptedEulaVersions": ["2.0.0"], "loadMongoRcJs":
+  false}` -> EULA **skipped**, TWO visible GUI windows opened ('M', 'R' -
+  single-letter titles; likely Connections + Main), process ALIVE 10+ s.
+  Confirms: config parsing works (BOM was the silent-exit-0 cause in the
+  previous attempt), upgrade users skip EULA, GUI reachable on the
+  in-flight tree too.
+- Graceful close via Process.CloseMainWindow() returned False (Qt window
+  not the .NET main window); process force-stopped, config not re-saved -
+  expected for a kill. Human close via the window button remains in the
+  manual test plan (scenario A).
+- Synthetic-key EULA acceptance is not feasible without real foreground
+  input (two approaches tried) - stays with the human pass.
+
 ### Commits
 - `<this commit>` docs: triage + test plan
 
