@@ -254,3 +254,11 @@ Fixes after `d10af8f3`:
 | Build | `robo3t.exe` `BUILD_EXIT=0`, 2 525 184 bytes (`build-robo3t-20261204m.log`) |
 | Commit | `10cb630c` |
 
+## MongoAdapter integration slice 2b (2026-12-04 03:58) — EstablishConnection server info
+
+| Item | Detail |
+|------|--------|
+| Change | `handle(EstablishConnectionRequest)`: version/storage-engine sourced from the adapter (`getConnectionInfo()->serverStatus`, `runCommand(serverStatus)`) when the bridge is connected; the legacy client fills any missing field as fallback — one fewer legacy roundtrip per connection |
+| Validation | Adapter smoke re-run ALL PASS on 4.2/8.0/9.0; `robo3t.exe` links clean — 2 527 744 bytes, `BUILD_EXIT=0` (`build-robo3t-20261204p.log`) |
+| Commit | `8bbd9550` |
+

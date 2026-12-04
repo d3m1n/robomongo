@@ -20,7 +20,7 @@
 
 ### Next steps for #5 (adapter integration slices)
 1. ~~`LoadCollectionNames` through adapter (`listCollections`)~~ ✅ (commit `10cb630c`).
-2. `getServerStatus`/`buildInfo` fields for `EstablishConnectionResponse` (version, storage engine).
+2. ~~`getServerStatus`/`buildInfo` fields for `EstablishConnectionResponse`~~ ✅ (commit `8bbd9550`).
 3. Wire `SshTunnelWorker` local endpoint into `ConnectParams.uri` (removes the SSH gate in `ensureMongoAdapter`).
 4. Migrate read paths: `LoadCollectionIndexesRequest` (`listIndexes`), collection stats.
 5. Write paths: insert/update/delete document requests.
