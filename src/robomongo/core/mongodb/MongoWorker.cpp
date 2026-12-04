@@ -19,6 +19,7 @@
 #include "robomongo/core/EventBus.h"
 #include "robomongo/core/mongodb/MongoClient.h"
 #include "robomongo/core/adapters/MongoAdapter.h"
+#include "robomongo/core/adapters/ShellAdapter.h"
 #include "robomongo/core/settings/ConnectionSettings.h"
 #include "robomongo/core/settings/ReplicaSetSettings.h"
 #include "robomongo/core/settings/CredentialSettings.h"
@@ -118,6 +119,12 @@ namespace Robomongo
             _scriptEngine->init(_isLoadMongoRcJs);
             _scriptEngine->use(_connSettings->defaultDatabase());
             _scriptEngine->setBatchSize(_batchSize);
+
+            // Initialize ShellAdapter (mongosh IPC) for script execution
+            _shellAdapter.reset(new robomongo::adapters::ShellAdapter());
+            _shellAdapter->setMongoshPath("node");
+            _shellAdapter->setMongoshArgs({ "C:/Program Files/nodejs/node_modules/mongosh/bin/mongosh.js" });
+
             constexpr int PING_INTERVAL_MSEC { 60 * 1000 };  // 60 seconds
             _timerId = startTimer(PING_INTERVAL_MSEC);
             _dbAutocompleteCacheTimerId = startTimer(30000);

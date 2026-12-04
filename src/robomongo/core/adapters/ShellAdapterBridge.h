@@ -1,10 +1,18 @@
 #pragma once
 
 #include "ShellAdapter.h"
-#include "robomongo/core/domain/MongoShellResult.h"
 
+// Forward declarations for GUI types (avoid header dependency cycle)
+// Full definitions in MongoShellResult.h
+namespace Robomongo {
+    class MongoShellResult;
+    class MongoShellExecResult;
+    struct AggrInfo;
+}
+
+// BSON types needed for document parsing
 #include <bsoncxx/document/view.hpp>
-#include <bsoncxx/document/value.hpp>
+#include <bsoncxx/builder/core.hpp>
 
 namespace Robomongo {
 
@@ -21,14 +29,14 @@ public:
     );
 
     // Parse a BSON document from canonical EJSON string
-    static mongo::BSONObj parseDocument(const std::string& ejson);
+    static bsoncxx::document::value parseDocument(const std::string& ejson);
 
     // Check if a value is a BSON array (EJSON $array indicator or JS array)
     static bool isArray(const std::string& jsonStr);
 
 private:
     // Helper to build MongoShellResult from parsed BSON
-    static MongoShellResult buildResult(const mongo::BSONObj& obj, const std::string& statement);
+    static MongoShellResult buildResult(const bsoncxx::document::view& doc, const std::string& statement);
 };
 
 } // namespace Robomongo

@@ -25,6 +25,7 @@ target_include_directories(robomongo_adapters
         ${CMAKE_CURRENT_SOURCE_DIR}
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/src/robomongo  # For MongoShellResult.h access
 )
 
 target_link_libraries(robomongo_adapters PUBLIC

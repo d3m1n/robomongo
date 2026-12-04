@@ -217,6 +217,10 @@ namespace Robomongo
         // interface). Connected lazily; operations migrate to it incrementally.
         std::unique_ptr<robomongo::adapters::IMongoAdapter> _mongoAdapter;
 
+        // Modern shell adapter (robomongo::adapters::ShellAdapter behind the
+        // interface). Initialized after successful connection for script execution.
+        std::unique_ptr<robomongo::adapters::ShellAdapter> _shellAdapter;
+
         ConnectionSettings *_connSettings;
 
         // Collection of created databases.

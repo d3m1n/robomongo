@@ -1,11 +1,6 @@
 #include "ShellAdapterBridge.h"
 
 #include <bsoncxx/json.hpp>
-#include <bsoncxx/builder/document.hpp>
-
-#include "robomongo/core/utils/BsonUtils.h"
-#include "robomongo/core/utils/QtUtils.h"
-#include "robomongo/core/EventBus.h"
 
 namespace Robomongo {
 
@@ -22,22 +17,11 @@ MongoShellExecResult ShellAdapterBridge::toMongoResult(
         );
     }
     
-    // Parse the Canonical EJSON output from mongosh
-    // The value field contains the stringified result
-    try {
-        // Use bsoncxx to parse canonical EJSON
-        auto doc = bsoncxx::from_json(shellResult.value);
-        mongo::BSONObj obj(doc.view().elements());
-        
-        MongoShellResult result = buildResult(obj, shellResult.typename_);
-        results.push_back(result);
-    }
-    catch (const std::exception& e) {
-        // If parsing fails, return as string
-        MongoShellResult result(shellResult.typename_, shellResult.value,
-                                {}, 0, "", AggrInfo());
-        results.push_back(result);
-    }
+    // shellResult.value is already a Canonical EJSON string from mongosh
+    // Use it directly as the response
+    MongoShellResult result(shellResult.typename_, shellResult.value,
+                            {}, 0, "", AggrInfo());
+    results.push_back(result);
     
     return MongoShellExecResult(results, "", true, false, "", timeoutReached);
 }
@@ -59,8 +43,10 @@ MongoShellResult ShellAdapterBridge::buildResult(
 {
     std::vector<MongoDocumentPtr> documents;
     
-    // Build result using BsonUtils
-    MongoShellResult result(statement, BsonUtils::jsonString(obj, mongo::TenGen, 1),
+    // Convert BSONObj to JSON string using bsoncxx
+    std::string jsonStr = bsoncxx::to_json(bsoncxx::document::view(obj.objdata(), obj.objsize()));
+    
+    MongoShellResult result(statement, jsonStr,
                            documents, 0, statement, AggrInfo());
     
     return result;
