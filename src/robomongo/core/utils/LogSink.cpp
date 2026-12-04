@@ -21,7 +21,7 @@ namespace Robomongo
     namespace
     {
         // Re-entrancy + lifetime state for the installed Qt message relay.
-        std::atomic<bool> g_relayInside{false};
+        // (The recursion guard itself is thread_local inside the handler.)
         std::shared_ptr<LogSink> g_relaySink;
         std::function<void()> g_relayProbe;
 
@@ -152,15 +152,26 @@ namespace Robomongo
 
     void LogSink::rotateLocked()
     {
-        // Detach from the file so rename/copy below are not blocked by our own
+        // Detach from the file so the rename below is not blocked by our own
         // handle, then reopen a fresh active file. closeLocked() clears
         // _enabled; openLocked() re-establishes it (both handle kinds).
         closeLocked();
 
+        // Atomic-ish generation swap: rename the active log to ".1". If the
+        // rename fails (locked destination), try copy+remove; if that fails
+        // too, keep the active file and retry rotation on the next oversized
+        // write — the previous generation is never lost to a half-finished swap.
         const QString previous = _path + ".1";
         QFile::remove(previous);
-        QFile::copy(_path, previous);
-        QFile::remove(_path);
+        const bool renamed = QFile::rename(_path, previous);
+        if (!renamed) {
+            if (QFile::copy(_path, previous))
+                QFile::remove(_path);
+            else {
+                openLocked(_path);
+                return;
+            }
+        }
         openLocked(_path);
     }
 
@@ -236,15 +247,24 @@ namespace Robomongo
 
     void qtMessageRelayHandler(QtMsgType type, const QMessageLogContext &context, const QString &message)
     {
+        // Fatal handling must never be swallowed by the re-entrancy guard:
+        // a fatal arriving while the guard is held (nested same-thread call)
+        // still has to abort the process. Best-effort persist first.
+        const bool fatal = (type == QtFatalMsg);
+
         // Re-entrancy guard: logging machinery itself can emit Qt warnings
-        // (e.g. QFile on a closed device). Nested calls are dropped after being
-        // mirrored to the debugger so they are never fully invisible.
-        if (g_relayInside.exchange(true)) {
+        // (e.g. QFile on a closed device). Only SAME-THREAD re-entry is
+        // dropped; messages from other threads keep flowing (the sink is
+        // mutex-protected). Nested calls are mirrored to the debugger so they
+        // are never fully invisible.
+        static thread_local bool relayInside = false;
+        if (relayInside && !fatal) {
 #ifdef Q_OS_WIN
             OutputDebugStringA("[robo3t relay] nested Qt message dropped\n");
 #endif
             return;
         }
+        relayInside = true;
 
         try {
             // Test seam: runs while the guard is held, so a nested handler
@@ -266,15 +286,15 @@ namespace Robomongo
 
             // Preserve Qt fatal semantics: the default handler aborts the
             // process. Our relay must not swallow it.
-            if (type == QtFatalMsg) {
-                g_relayInside = false;
+            if (fatal) {
+                relayInside = false;
                 std::abort();
             }
         } catch (...) {
             // Logging must never throw into Qt's delivery path.
         }
 
-        g_relayInside = false;
+        relayInside = false;
     }
 
     void installQtMessageRelay(const std::shared_ptr<LogSink> &sink)

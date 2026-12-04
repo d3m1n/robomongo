@@ -764,7 +764,17 @@ private:
 namespace mongo {
 
 inline BSONElement BSONObj::getField(const char* name) const {
-    return BSONElement(_view[name]);
+    // Legacy contract: a missing field returns the end-of-object element —
+    // it must never throw. Constructing BSONElement from an unset element
+    // calls element::get_value(), which surfaces
+    // "cannot return the type of uninitialized element: view is invalid"
+    // as a connection error (defect D-16: SSH-tunneled connections to
+    // servers answering ok:0 — e.g. auth-required — failed with that
+    // cryptic message instead of the server's own error).
+    bsoncxx::document::element el = _view[name];
+    if (!el)
+        return BSONElement();
+    return BSONElement(el);
 }
 
 inline bool BSONObj::hasField(const char* name) const {

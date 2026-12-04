@@ -1,6 +1,6 @@
 // Unit tests for the persistent logging core: LogSink (file write, rotation,
 // concurrency, failure safety) and the Qt message relay (severity mapping,
-// context metadata, recursion guard). QtCore-only â€” deliberately exercised
+// context metadata, recursion guard). QtCore-only, deliberately exercised
 // WITHOUT a QApplication to prove logging works before the GUI stack exists.
 
 #include "robomongo/core/utils/LogSink.h"
@@ -13,6 +13,7 @@
 #include <QTemporaryDir>
 #include <QThread>
 
+#include <atomic>
 #include <fstream>
 #include <thread>
 #include <vector>
@@ -117,9 +118,13 @@ TEST(LogSink, ConcurrentWritesAreLineSafe)
 
 TEST(LogSink, OpenFailureDisablesSinkSafely)
 {
-    // A path inside a non-existent directory cannot be opened.
+    // A path whose parent directories do not exist cannot be opened.
+    // (Self-contained: a missing subdirectory inside a valid temp dir is
+    // machine-independent, unlike an assumption about drive letters.)
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
     Robomongo::LogSink sink(1024 * 1024);
-    sink.open("Q:/definitely/missing/dir/robomongo.log");
+    sink.open(dir.path() + "/missing-subdir/robomongo.log");
     EXPECT_FALSE(sink.isEnabled());
 
     // Writes must be a safe no-op, not a crash.
@@ -185,10 +190,53 @@ TEST(QtMessageRelay, RecursionIsGuarded)
     qInstallMessageHandler(nullptr);
 }
 
+TEST(QtMessageRelay, CrossThreadMessagesAreNotDropped)
+{
+    // The re-entrancy guard is per-thread: same-thread recursion is dropped,
+    // but a message delivered from ANOTHER thread while this thread holds the
+    // guard must still be persisted (multi-threaded apps log concurrently).
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    auto sink = std::make_shared<Robomongo::LogSink>(1024 * 1024);
+    sink->open(dir.path() + "/robomongo.log");
+
+    Robomongo::installQtMessageRelay(sink);
+
+    std::atomic<bool> crossDone{false};
+    Robomongo::setQtRelayProbe([&crossDone] {
+        // CRITICAL: clear the probe first. This probe runs on the outer
+        // thread while its guard is held; the nested cross-thread delivery
+        // is NOT dropped (the guard is per-thread), so a still-installed
+        // probe would spawn an unbounded thread chain.
+        Robomongo::setQtRelayProbe(nullptr);
+        std::thread cross([] {
+            QMessageLogContext ctx(__FILE__, __LINE__, Q_FUNC_INFO, nullptr);
+            Robomongo::qtMessageRelayHandler(QtInfoMsg, ctx, "CROSS THREAD MESSAGE PERSISTED");
+        });
+        cross.join();
+        crossDone = true;
+    });
+
+    QMessageLogContext context(__FILE__, __LINE__, Q_FUNC_INFO, nullptr);
+    Robomongo::qtMessageRelayHandler(QtWarningMsg, context, "outer guard message");
+
+    Robomongo::setQtRelayProbe(nullptr);
+    ASSERT_TRUE(crossDone);
+
+    sink->close();
+    const QString content = readAll(dir.path() + "/robomongo.log");
+    EXPECT_EQ(1, content.count("outer guard message"));
+    EXPECT_EQ(1, content.count("CROSS THREAD MESSAGE PERSISTED"));
+
+    qInstallMessageHandler(nullptr);
+}
+
+// NOTE: the cross-thread behavior of the relay guard is covered by
+// QtMessageRelay.CrossThreadMessagesAreNotDropped above.
 TEST(QtMessageRelay, SinkOutlivesLoggerStyleOwner)
 {
     // Mirrors Logger ownership: Logger destroyed before the process ends while
-    // the relay keeps its shared_ptr â€” late Qt messages must still persist.
+    // the relay keeps its shared_ptr - late Qt messages must still persist.
     QTemporaryDir dir;
     ASSERT_TRUE(dir.isValid());
     const QString path = dir.path() + "/robomongo.log";

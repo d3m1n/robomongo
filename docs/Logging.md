@@ -44,7 +44,7 @@ singleton (`src/robomongo/core/utils/Logger.h/.cpp`) — no second framework.
 |---|---|
 | Location | `%TEMP%\robo3t.log` (name from the build's `PROJECT_NAME_LOWERCASE`) |
 | Rotation | at 5 MB → current becomes `robo3t.log.1` (one generation kept) |
-| Format | `[yyyy-MM-dd hh:mm:ss.zzz] [SEVERITY] [thread 0x…] message` |
+| Format | `[yyyy-MM-dd hh:mm:ss.zzz] [SEVERITY] [0x…] message` |
 | Encoding | UTF-8, readable while the app runs |
 
 Line example:

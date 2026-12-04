@@ -78,7 +78,7 @@ tail-able while the application runs.
 ## Stage 5 — Verification evidence
 ```
 cmake --build --preset ninja-release-tests -> exit 0
-robo_unit_tests.exe                        -> 10/10 PASSED (3 pre-existing + 7 new)
+robo_unit_tests.exe                        -> 10/10 PASSED (2 pre-existing + 8 new)
 cmake --build --preset ninja-release-fast  -> exit 0 (robo3t.exe, 2 786 304 B)
 cmake --build --target install             -> exit 0
 verify-install-closure.ps1                 -> CLOSURE OK (44 binaries)
