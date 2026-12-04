@@ -8,117 +8,139 @@ on:
   schedule:
     - cron: '0 0 * * 1'
 
+env:
+  VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+  BUILD_DIR: ${{ github.workspace }}/build
+
 jobs:
   build-test:
     name: Build and Test
     runs-on: windows-latest
-    timeout-minutes: 60
-    
+    timeout-minutes: 120
+
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
-    
-    - name: Install vcpkg
-      uses: microsoft/setup-vcpkg@v1
-      with:
-        version: latest
-        status: none
-    
-    - name: Install dependencies
+
+    - name: Bootstrap vcpkg
       run: |
-        .\vcpkg\install --x64-windows --recurse
-    
-    - name: Configure CMake
-      run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 ^
-        -DCMAKE_TOOLCHAIN_FILE=D:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake ^
+        git clone https://github.com/microsoft/vcpkg.git "$env:VCPKG_ROOT"
+        & "$env:VCPKG_ROOT/bootstrap-vcpkg.bat"
+
+    - name: Configure CMake (vcpkg manifest mode, x64-windows)
+      run: >
+        cmake -S . -B "$env:BUILD_DIR" -G "Visual Studio 17 2022" -A x64
+        "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+        "-DVCPKG_TARGET_TRIPLET=x64-windows"
         -DCMAKE_BUILD_TYPE=Release
-    
+
     - name: Build
-      run: cmake --build build --config Release
-    
+      run: cmake --build "$env:BUILD_DIR" --config Release
+
     - name: Run unit tests
-      run: |
-        cmake --build build --config Release --target robo_unit_tests
-        ctest --test-dir build --output-on-failure -C Release
-    
+      run: ctest --test-dir "$env:BUILD_DIR" -C Release --output-on-failure
+
+    # The vcpkg manifest-mode install state (status + per-port copyright files)
+    # is the input for the SBOM/third-party-notice generator.
+    - name: Upload vcpkg install state (for SBOM job)
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: vcpkg-install-state
+        path: |
+          build/vcpkg_installed/vcpkg/status
+          build/vcpkg_installed/x64-windows/share/*/copyright
+        if-no-files-found: warn
+
   packaging:
     name: Packaging
     needs: build-test
     runs-on: windows-latest
     if: github.event_name != 'pull_request'
-    
+
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
-    
-    - name: Install vcpkg
-      uses: microsoft/setup-vcpkg@v1
-      with:
-        version: latest
-        status: none
-    
-    - name: Configure CMake
-      run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 ^
-        -DCMAKE_TOOLCHAIN_FILE=D:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake ^
-        -DCMAKE_BUILD_TYPE=Release
-    
-    - name: Build
-      run: cmake --build build --config Release
-    
-    - name: Install NSIS
-      run: choco install nsis -y --no-prompt
-    
-    - name: Build NSIS installer
-      run: cmake --build build --config Release --target robo3t
-    
-    - name: Create ZIP package
+
+    - name: Bootstrap vcpkg
       run: |
-        mkdir -p package
-        copy build\robo3t.exe package\
-        copy cpack_nsis_script.iss package\
-        7z a -tzip package\Robo3T-${{ github.version }}-Windows-x64.zip build\robo3t.exe cpack_nsis_script.iss
-    
+        git clone https://github.com/microsoft/vcpkg.git "$env:VCPKG_ROOT"
+        & "$env:VCPKG_ROOT/bootstrap-vcpkg.bat"
+
+    - name: Configure CMake
+      run: >
+        cmake -S . -B "$env:BUILD_DIR" -G "Visual Studio 17 2022" -A x64
+        "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+        "-DVCPKG_TARGET_TRIPLET=x64-windows"
+        -DCMAKE_BUILD_TYPE=Release
+
+    - name: Build
+      run: cmake --build "$env:BUILD_DIR" --config Release
+
+    - name: Package (CPack NSIS + ZIP)
+      run: cpack --config "$env:BUILD_DIR/CPackConfig.cmake" -C Release -G "NSIS;ZIP" -B "$env:BUILD_DIR/package"
+
+    - name: Upload packages
+      uses: actions/upload-artifact@v4
+      with:
+        name: windows-packages
+        path: |
+          build/package/*.exe
+          build/package/*.zip
+        if-no-files-found: warn
+
   sbom-license:
     name: SBOM and License Report
-    runs-on: windows-latest
     needs: build-test
+    runs-on: windows-latest
+
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
-    
-    - name: Generate SBOM
-      run: |
-        echo "Generating SBOM..."
-        .\vcpkg\list-packages -o plain > sbom_packages.txt
-        echo "Generated package list"
-    
-    - name: Generate license report
-      run: |
-        .\vcpkg\license -o plain > licenses.txt
-        echo "Generated license report"
-    
-    - name: Upload artifacts
+
+    - name: Download vcpkg install state
+      uses: actions/download-artifact@v4
+      with:
+        name: vcpkg-install-state
+        path: vcpkg_installed
+
+    - name: Generate SBOM, third-party notices and inventory
+      run: .\build-scripts\generate-sbom.ps1 -InstalledDir ".\vcpkg_installed" -OutDir ".\release\sbom"
+
+    - name: Upload SBOM artifacts
       uses: actions/upload-artifact@v4
       with:
         name: sbom-license-report
         path: |
-          sbom_packages.txt
-          licenses.txt
+          release/sbom/SBOM.spdx.json
+          release/sbom/THIRD-PARTY-NOTICES.txt
+          release/sbom/packages.txt
 
-deploy:
+  deploy:
     name: Deploy
-    needs: sbom-license
+    needs: [ packaging, sbom-license ]
     runs-on: windows-latest
     if: github.ref == 'refs/heads/main'
+
     steps:
-    - name: Download artifacts
+    - name: Download packages
+      uses: actions/download-artifact@v4
+      with:
+        name: windows-packages
+        path: package
+
+    - name: Download SBOM artifacts
       uses: actions/download-artifact@v4
       with:
         name: sbom-license-report
-    
-    - name: Publish release notes
+        path: release/sbom
+
+    - name: Assemble release notes
       run: |
-        echo "Creating release notes from SBOM and license data"
-        cat sbom_packages.txt licenses.txt > release_notes.txt
-        echo "Release notes generated"
-name: Pipeline
+        $notes = "release-notes-$($env:GITHUB_SHA.Substring(0, 8)).txt"
+        Get-Content release/sbom/packages.txt, release/sbom/THIRD-PARTY-NOTICES.txt |
+          Set-Content $notes -Encoding utf8
+        Write-Output "Release notes generated: $notes"
+
+    # NOTE: publishing a GitHub Release requires explicit maintainer approval
+    # (AGENTS.md section 10). This workflow prepares artifacts only.
