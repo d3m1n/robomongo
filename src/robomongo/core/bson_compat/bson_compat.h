@@ -593,8 +593,14 @@ public:
         try {
             switch (_value.type()) {
                 case bsoncxx::type::k_string:  return _value.get_string().value.data();
-                case bsoncxx::type::k_symbol:  return _value.get_symbol().symbol.data();
-                case bsoncxx::type::k_code:    return _value.get_code().code.data();
+                case bsoncxx::type::k_symbol:  {
+                    auto sym = _value.get_symbol();
+                    return sym.symbol.data();
+                }
+                case bsoncxx::type::k_code:    {
+                    auto code = _value.get_code();
+                    return code.code.data();
+                }
                 default: break;
             }
         } catch (...) {}
@@ -605,8 +611,14 @@ public:
         try {
             switch (_value.type()) {
                 case bsoncxx::type::k_string:  return static_cast<int>(_value.get_string().value.size()) + 1;
-                case bsoncxx::type::k_symbol:  return static_cast<int>(_value.get_symbol().symbol.size()) + 1;
-                case bsoncxx::type::k_code:    return static_cast<int>(_value.get_code().code.size()) + 1;
+                case bsoncxx::type::k_symbol:  {
+                    auto sym = _value.get_symbol();
+                    return static_cast<int>(sym.symbol.size()) + 1;
+                }
+                case bsoncxx::type::k_code:    {
+                    auto code = _value.get_code();
+                    return static_cast<int>(code.code.size()) + 1;
+                }
                 default: break;
             }
         } catch (...) {}
@@ -634,15 +646,17 @@ public:
     // Binary subtype + payload. binData(len) fills len and returns the bytes.
     BinDataType binDataType() const {
         try {
-            if (_value.type() == bsoncxx::type::k_binary)
-                return static_cast<BinDataType>(static_cast<std::uint8_t>(_value.get_binary().sub_type));
+            if (_value.type() == bsoncxx::type::k_binary) {
+                auto bin = _value.get_binary();
+                return static_cast<BinDataType>(static_cast<std::uint8_t>(bin.sub_type));
+            }
         } catch (...) {}
         return BinDataType::BinData;
     }
     const char* binData(int& len) const {
         try {
             if (_value.type() == bsoncxx::type::k_binary) {
-                const auto& bin = _value.get_binary();
+                auto bin = _value.get_binary();
                 len = static_cast<int>(bin.size);
                 return reinterpret_cast<const char*>(bin.bytes);
             }
@@ -651,18 +665,22 @@ public:
         return "";
     }
 
-    OID __oid() const { return OIDValue(); }
     OID dbRefOid() const {
         try {
-            if (_value.type() == bsoncxx::type::k_dbpointer)
-                return OID(_value.get_dbpointer().value.to_string());
+            if (_value.type() == bsoncxx::type::k_dbpointer) {
+                auto dbptr = _value.get_dbpointer();
+                // In bsoncxx 4.x, b_dbpointer has: collection (string_view) and value (oid directly)
+                return OID(dbptr.value.to_string());
+            }
         } catch (...) {}
         return OID();
     }
     std::string dbRefNamespace() const {
         try {
-            if (_value.type() == bsoncxx::type::k_dbpointer)
-                return std::string(_value.get_dbpointer().collection);
+            if (_value.type() == bsoncxx::type::k_dbpointer) {
+                auto dbptr = _value.get_dbpointer();
+                return std::string(dbptr.collection);
+            }
         } catch (...) {}
         return "";
     }
@@ -670,7 +688,7 @@ public:
     TimestampData timestamp() const {
         try {
             if (_value.type() == bsoncxx::type::k_timestamp) {
-                const auto& ts = _value.get_timestamp();
+                auto ts = _value.get_timestamp();
                 return TimestampData(ts.timestamp, ts.increment);
             }
         } catch (...) {}
@@ -692,6 +710,10 @@ public:
     bsoncxx::types::bson_value::view rawValue() const { return _value; }
     OID OIDValue() const {
         try { return OID(_value.get_oid().value.to_string()); } catch (...) { return OID(); }
+    }
+    // Legacy __oid() method
+    std::string __oid() const {
+        try { return _value.get_oid().value.to_string(); } catch (...) { return ""; }
     }
 
     bsoncxx::types::bson_value::view value() const { return _value; }

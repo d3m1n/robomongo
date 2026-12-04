@@ -17,6 +17,8 @@ set(ADAPTER_SOURCES
     DpapiCredentialStore.cpp
     ShellAdapter.h
     ShellAdapter.cpp
+    UriParser.h
+    UriParser.cpp
 )
 
 # Find nlohmann_json for DpapiCredentialStore JSON serialization

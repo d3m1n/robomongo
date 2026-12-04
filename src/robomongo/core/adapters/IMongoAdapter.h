@@ -240,6 +240,10 @@ struct CapabilitySet {
     bool supportsAggregationCursor = true;
     bool supportsIndexesWithPartialFilter = false;
     bool supportsCreateIndexesWithCommitQuorum = false;
+    // Topology features
+    bool supportsServerSelection = false;
+    bool supportsRetryableWrites = false;
+    bool supportsRetryableReads = false;
 };
 
 struct ConnectionInfo {
@@ -251,6 +255,10 @@ struct ConnectionInfo {
     std::optional<ServerStatus> serverStatus;
     std::optional<CapabilitySet> capabilities;
     std::string buildInfo;
+    // Topology info
+    std::string topologyType;  // "Single", "ReplicaSetNoPrimary", "ReplicaSetWithPrimary", "Sharded", "Unknown"
+    std::vector<std::string> serverAddresses;
+    std::string replicaSetName;
 };
 
 struct UpdateResult {

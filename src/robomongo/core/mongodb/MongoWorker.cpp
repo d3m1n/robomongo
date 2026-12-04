@@ -834,6 +834,7 @@ namespace Robomongo
     void MongoWorker::handle(ExecuteScriptRequest *event)
     {        
         try {           
+            // Check if we have a connection
             if(!_scriptEngine ||
                (_connSettings->isReplicaSet() && !_dbclientRepSet)) {
                 auto const error{
@@ -855,35 +856,105 @@ namespace Robomongo
                 }
             }
 
-            // todo: should we use dbName from event or _connSettings? 
-            MongoShellExecResult result {
-                _scriptEngine->exec(
-                    event->script, _connSettings->defaultDatabase(), event->aggrInfo
-                )
-            };
+            // Use ShellAdapter (modern mongosh IPC) for script execution
+            if (_shellAdapter) {
+                // Create a session if needed - using default database
+                robomongo::adapters::ShellConnectParams connectParams;
+                connectParams.uri = _connSettings->hostAndPort().toString();
+                connectParams.authDatabase = _connSettings->defaultDatabase();
+                
+                auto sessionResult = _shellAdapter->createSession(connectParams);
+                if (!sessionResult.ok) {
+                    sendLog(this, LogEvent::RBM_WARN, 
+                        "ShellAdapter createSession failed: " + sessionResult.error + 
+                        ", falling back to legacy ScriptEngine");
+                    // Fallback to legacy ScriptEngine
+                    executeScriptLegacy(event);
+                    return;
+                }
 
-            // To fix the problem where 'result' comes with old primary address.
-            if (_connSettings->isReplicaSet()) 
-                result.setCurrentServer(
-                    _dbclientRepSet->getSuspectedPrimaryHostAndPort().toString()
-                );
+                auto sessionId = *sessionResult.value;
+                
+                // Execute script via ShellAdapter
+                robomongo::adapters::ShellExecuteOptions opts;
+                opts.mode = robomongo::adapters::ShellExecuteOptions::Mode::Expression;
+                opts.timeout = std::chrono::seconds(_shellTimeoutSec);
+                
+                auto execResult = _shellAdapter->execute(sessionId, event->script, opts);
+                
+                // Close session after execution (for now, one session per execution)
+                // TODO: Reuse sessions for history/autocomplete
+                _shellAdapter->closeSession(sessionId);
+                
+                if (!execResult.ok) {
+                    sendLog(this, LogEvent::RBM_WARN,
+                        "ShellAdapter execute failed: " + execResult.error +
+                        ", falling back to legacy ScriptEngine");
+                    executeScriptLegacy(event);
+                    return;
+                }
 
-            if (!result.error()) {                
-                reply(
-                    event->sender(),
-                    new ExecuteScriptResponse(this, result, event->script.empty(), 
-                        result.timeoutReached()) // todo: rename to shellTimeout...
-                );
+                // Convert ShellAdapter result to legacy format
+                MongoShellExecResult result = convertShellAdapterResult(*execResult.value, event->script);
+
+                // To fix the problem where 'result' comes with old primary address.
+                if (_connSettings->isReplicaSet()) 
+                    result.setCurrentServer(
+                        _dbclientRepSet->getSuspectedPrimaryHostAndPort().toString()
+                    );
+
+                if (!result.error()) {                
+                    reply(
+                        event->sender(),
+                        new ExecuteScriptResponse(this, result, event->script.empty(), 
+                            result.timeoutReached())
+                    );
+                    return;
+                }
+                
+                // If error, fallback to legacy
+                sendLog(this, LogEvent::RBM_WARN, 
+                    "ShellAdapter returned error, falling back to legacy ScriptEngine");
+                executeScriptLegacy(event);
                 return;
             }
 
-            retry(event);
+            // Fallback to legacy ScriptEngine if ShellAdapter not available
+            executeScriptLegacy(event);
         } 
         catch(const std::exception &ex) {
             auto const error { EventError(ex.what(), EventError::Unknown) };
             reply(event->sender(), new ExecuteScriptResponse(this, error));
             sendLog(this, LogEvent::RBM_ERROR, ex.what());
         }
+    }
+
+    // Legacy script execution via ScriptEngine (fallback)
+    void MongoWorker::executeScriptLegacy(ExecuteScriptRequest *event)
+    {
+        // todo: should we use dbName from event or _connSettings? 
+        MongoShellExecResult result {
+            _scriptEngine->exec(
+                event->script, _connSettings->defaultDatabase(), event->aggrInfo
+            )
+        };
+
+        // To fix the problem where 'result' comes with old primary address.
+        if (_connSettings->isReplicaSet()) 
+            result.setCurrentServer(
+                _dbclientRepSet->getSuspectedPrimaryHostAndPort().toString()
+            );
+
+        if (!result.error()) {                
+            reply(
+                event->sender(),
+                new ExecuteScriptResponse(this, result, event->script.empty(), 
+                    result.timeoutReached()) // todo: rename to shellTimeout...
+            );
+            return;
+        }
+
+        retry(event);
     }
 
     void MongoWorker::retry(ExecuteScriptRequest * event)
@@ -918,6 +989,15 @@ namespace Robomongo
     void MongoWorker::handle(StopScriptRequest *)
     {
         try {
+            // Try ShellAdapter first
+            if (_shellAdapter && _shellAdapter->activeSessionCount() > 0) {
+                // Interrupt all active sessions
+                for (auto sessionId : _shellAdapter->listSessions()) {
+                    _shellAdapter->interrupt(sessionId);
+                }
+                return;
+            }
+
             if (!_scriptEngine) {
                 return;
             }
@@ -931,6 +1011,39 @@ namespace Robomongo
     void MongoWorker::handle(AutocompleteRequest *event)
     {
         try {
+            // Try ShellAdapter first for autocomplete
+            if (_shellAdapter) {
+                // Create a session for autocomplete
+                robomongo::adapters::ShellConnectParams connectParams;
+                connectParams.uri = _connSettings->hostAndPort().toString();
+                connectParams.authDatabase = _connSettings->defaultDatabase();
+                
+                auto sessionResult = _shellAdapter->createSession(connectParams);
+                if (sessionResult.ok) {
+                    auto sessionId = *sessionResult.value;
+                    
+                    // Execute autocomplete via ShellAdapter
+                    // Using db.autocompleteCollectionNames() or similar
+                    robomongo::adapters::ShellExecuteOptions opts;
+                    opts.mode = robomongo::adapters::ShellExecuteOptions::Mode::Expression;
+                    
+                    // Use mongosh autocomplete API
+                    std::string autocompleteScript = "shellHelper.autocomplete('" + event->prefix + "')";
+                    auto execResult = _shellAdapter->execute(sessionId, autocompleteScript, opts);
+                    
+                    _shellAdapter->closeSession(sessionId);
+                    
+                    if (execResult.ok) {
+                        // Parse autocomplete result (JSON array of strings)
+                        // For now, fallback to legacy
+                        sendLog(this, LogEvent::RBM_INFO, "ShellAdapter autocomplete not fully implemented, using legacy");
+                    } else {
+                        sendLog(this, LogEvent::RBM_WARN, "ShellAdapter autocomplete failed: " + execResult.error);
+                    }
+                }
+            }
+            
+            // Fallback to legacy ScriptEngine
             if (!_scriptEngine) {
                 reply(event->sender(), 
                     new AutocompleteResponse(this, EventError("MongoDB Shell was not initialized")));
@@ -1361,5 +1474,32 @@ namespace Robomongo
         mongo::BSONObj result;
         std::string const authBase = getAuthBase();
         dbclient->runCommand(authBase.empty() ? "admin" : authBase, command.obj(), result);
+    }
+
+    MongoShellExecResult MongoWorker::convertShellAdapterResult(
+        const robomongo::adapters::ShellExecuteResult& result,
+        const std::string& script)
+    {
+        if (!result.value.empty() || result.isPromise) {
+            // Create a single MongoShellResult from the ShellAdapter result
+            MongoShellResult shellResult(
+                result.typename_,
+                result.value,
+                {}, // documents - ShellAdapter returns JSON string, not parsed documents
+                MongoQueryInfo(),
+                script,
+                0 // elapsedms
+            );
+            return MongoShellExecResult(
+                {shellResult},
+                "", // currentServer
+                false, // isCurrentServerValid
+                "", // currentDatabase
+                false, // isCurrentDatabaseValid
+                false // timeoutReached
+            );
+        } else {
+            return MongoShellExecResult(true, result.value);
+        }
     }
 }

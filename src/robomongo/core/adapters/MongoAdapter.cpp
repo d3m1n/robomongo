@@ -1,5 +1,7 @@
 #include "IMongoAdapter.h"
 #include "MongoAdapter.h"
+#include "UriParser.h"
+
 #include <bsoncxx/builder/basic/document.hpp>
 #include <bsoncxx/builder/basic/array.hpp>
 #include <bsoncxx/builder/basic/kvp.hpp>
@@ -211,12 +213,31 @@ Result<void> MongoAdapter::connect(const ConnectParams& params) {
     try {
         std::string uriStr = params.uri;
         
-        // Build credential-bearing URI if credentials provided
+        // If URI is provided, parse it and merge with provided params
+        if (!params.uri.empty()) {
+            ConnectParams parsedParams = params;
+            std::string error;
+            if (UriParser::parse(params.uri, parsedParams, error)) {
+                // Merge parsed params with provided params (provided params take precedence)
+                if (!parsedParams.username && params.username) parsedParams.username = params.username;
+                if (!parsedParams.password && params.password) parsedParams.password = params.password;
+                if (!parsedParams.authMechanism && params.authMechanism) parsedParams.authMechanism = params.authMechanism;
+                if (parsedParams.authDatabase == "admin" && params.authDatabase != "admin") parsedParams.authDatabase = params.authDatabase;
+                if (!parsedParams.tlsEnabled && params.tlsEnabled) parsedParams.tlsEnabled = params.tlsEnabled;
+                // ... merge other fields as needed
+                
+                // Use the original URI as base
+                // parsedParams already has the parsed values
+            } else {
+                // Parse error, fall back to manual URI construction
+            }
+        }
+        
         if (params.username && params.password) {
             std::string prefix = "mongodb://";
-            if (params.uri.rfind(prefix, 0) == 0) {
+            if (uriStr.rfind(prefix, 0) == 0) {
                 // Insert credentials into URI
-                std::string rest = params.uri.substr(strlen("mongodb://"));
+                std::string rest = uriStr.substr(strlen("mongodb://"));
                 size_t atPos = rest.find('@');
                 if (atPos != std::string::npos) {
                     // Already has credentials, use as-is

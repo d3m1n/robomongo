@@ -198,6 +198,14 @@ namespace Robomongo
         */
         void pingDatabase(mongo::DBClientBase *dbclient) const;
 
+        // Converts ShellAdapter execution result to legacy MongoShellExecResult
+        MongoShellExecResult convertShellAdapterResult(
+            const robomongo::adapters::ShellExecuteResult& result,
+            const std::string& script);
+
+        // Legacy script execution via ScriptEngine (fallback)
+        void executeScriptLegacy(ExecuteScriptRequest *event);
+
         QThread *_thread;
         QMutex _firstConnectionMutex;
 
