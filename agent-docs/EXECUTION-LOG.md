@@ -231,7 +231,6 @@ Fixes after `d10af8f3`:
 ---
 
 ## MongoAdapter integration slice 1 (2026-12-04 03:30) — bridge + real-server validation
-
 | Item | Detail |
 |------|--------|
 | Goal | Task #5: make `MongoAdapter` (mongocxx) a real, consumed component instead of dead code |
@@ -243,4 +242,15 @@ Fixes after `d10af8f3`:
 | Validation | New smoke test `mongo_adapter_smoke.cpp` (connect/listDatabases/insert/find/update/delete/disconnect), script `build-scripts/build-adapter-smoke.ps1`; **ALL PASS on real servers**: MongoDB 4.2 (rmg-smoke-42:27142), 8.0 (rmg-smoke-80:27180), 9.0 (rmg-smoke-90:27190); scratch DB dropped afterwards |
 | Final build | `robo3t.exe` 2 523 136 bytes, `BUILD_EXIT=0` (`build-robo3t-20261204l.log`) — the GUI now ships with a working mongocxx bridge |
 | Isolation | Test containers are separate from the running `truinfrastructure-mongodb-1` on 27017 (untouched) |
+
+---
+
+## MongoAdapter integration slice 2 (2026-12-04 03:45) — LoadCollectionNames
+
+| Item | Detail |
+|------|--------|
+| Change | `MongoWorker::handle(LoadCollectionNamesRequest)`: `adapter->listCollections()` preferred, legacy `getCollectionNamesWithDbname` fallback; names assembled as full `db.collection` namespaces and sorted, matching legacy output; stats stay skipped (legacy comment rationale) |
+| Smoke | Extended with two `listCollections` checks; **ALL PASS on 4.2 / 8.0 / 9.0** (scratch DB dropped after each run) |
+| Build | `robo3t.exe` `BUILD_EXIT=0`, 2 525 184 bytes (`build-robo3t-20261204m.log`) |
+| Commit | `10cb630c` |
 

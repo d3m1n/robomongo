@@ -19,7 +19,7 @@
 | 9 | Add baseline automated tests (unit + integration) | High | Smoke test added; gtest target pending | #4 ✅ |
 
 ### Next steps for #5 (adapter integration slices)
-1. `LoadCollectionNames` through adapter (`listCollections`) → `MongoCollectionInfo` mapping.
+1. ~~`LoadCollectionNames` through adapter (`listCollections`)~~ ✅ (commit `10cb630c`).
 2. `getServerStatus`/`buildInfo` fields for `EstablishConnectionResponse` (version, storage engine).
 3. Wire `SshTunnelWorker` local endpoint into `ConnectParams.uri` (removes the SSH gate in `ensureMongoAdapter`).
 4. Migrate read paths: `LoadCollectionIndexesRequest` (`listIndexes`), collection stats.
