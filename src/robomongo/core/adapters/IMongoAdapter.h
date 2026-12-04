@@ -228,6 +228,7 @@ struct IndexInfo {
     std::string name;
     Document keys;
     bool unique = false;
+    bool background = false;
     bool sparse = false;
     std::optional<Document> partialFilterExpression;
     std::optional<std::int64_t> expireAfterSeconds;

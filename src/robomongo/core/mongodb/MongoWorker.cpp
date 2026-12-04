@@ -606,9 +606,43 @@ namespace Robomongo
     void MongoWorker::handle(LoadCollectionIndexesRequest *event)
     {
         try {
-            boost::scoped_ptr<MongoClient> client(getClient());
-            const std::vector<IndexInfo> &ind = client->getIndexes(event->collection());
-            client->done();
+            std::vector<IndexInfo> ind;
+
+            // Modern-driver path first; the adapter returns typed index info
+            // which is converted to the UI model below. Legacy fallback keeps
+            // the old client path intact.
+            const std::string ns = event->collection().ns().toString();
+            const std::string dbName = event->collection().ns().databaseName();
+            const std::string collName = event->collection().ns().collectionName();
+            std::vector<robomongo::adapters::IndexInfo> adapterIndexes;
+            bool fetchedViaAdapter = false;
+            if (auto *adapter = ensureMongoAdapter()) {
+                auto result = adapter->listIndexes(dbName, collName);
+                if (result.ok) {
+                    adapterIndexes = std::move(*result.value);
+                    fetchedViaAdapter = true;
+                } else {
+                    sendLog(this, LogEvent::RBM_WARN,
+                            "MongoAdapter listIndexes failed (" + result.error + "), falling back to legacy driver");
+                }
+            }
+
+            if (fetchedViaAdapter) {
+                for (auto const& ai : adapterIndexes) {
+                    IndexInfo info(event->collection(), ai.name,
+                                   ai.keys.toRelaxedJson(),
+                                   ai.unique, ai.background, ai.sparse,
+                                   ai.expireAfterSeconds ? static_cast<int>(*ai.expireAfterSeconds) : -1,
+                                   ai.defaultLanguage.value_or(std::string()),
+                                   ai.languageOverride.value_or(std::string()),
+                                   ai.weights ? ai.weights->toRelaxedJson() : std::string());
+                    ind.push_back(info);
+                }
+            } else {
+                boost::scoped_ptr<MongoClient> client(getClient());
+                ind = client->getIndexes(event->collection());
+                client->done();
+            }
 
             reply(event->sender(), new LoadCollectionIndexesResponse(this, ind));
         } catch(const std::exception &ex) {

@@ -138,12 +138,13 @@ IndexInfo indexViewToInfo(const bsoncxx::document::view& view) {
     info.name = getStringField(view, "name");
     info.keys = Document(view["key"].get_document().view());
     info.unique = getBoolField(view, "unique");
+    info.background = getBoolField(view, "background");
     info.sparse = getBoolField(view, "sparse");
     if (auto pfe = view["partialFilterExpression"]; pfe) info.partialFilterExpression = Document(pfe.get_document().view());
     if (auto efs = view["expireAfterSeconds"]; efs) info.expireAfterSeconds = getInt64Field(view, "expireAfterSeconds");
     if (auto w = view["weights"]; w) info.weights = Document(w.get_document().view());
-    if (auto dl = view["defaultLanguage"]; dl) info.defaultLanguage = getStringField(view, "defaultLanguage");
-    if (auto lo = view["languageOverride"]; lo) info.languageOverride = getStringField(view, "languageOverride");
+    if (auto dl = view["default_language"]; dl) info.defaultLanguage = getStringField(view, "default_language");
+    if (auto lo = view["language_override"]; lo) info.languageOverride = getStringField(view, "language_override");
     if (auto v = view["version"]; v) info.version = getInt32Field(view, "version");
     if (auto wp = view["wildcardProjection"]; wp) info.wildcardProjection = Document(wp.get_document().view());
     return info;

@@ -92,6 +92,15 @@ int main(int argc, char** argv) {
     CHECK(cols.ok && std::find(cols.value->begin(), cols.value->end(), "items") != cols.value->end(),
           "listCollections includes 'items'");
 
+    // listIndexes: the default _id_ index must exist on the collection.
+    auto idx = adapter.listIndexes(db, coll);
+    CHECK(idx.ok && !idx.value->empty(), "listIndexes returns entries");
+    CHECK(idx.ok && std::any_of(idx.value->begin(), idx.value->end(),
+                                [](const IndexInfo& i) { return i.name == "_id_"; }),
+          "listIndexes includes the default _id_ index");
+    CHECK(idx.ok && idx.value->front().keys.view().begin() != idx.value->front().keys.view().end(),
+          "index entry carries its key spec");
+
     adapter.disconnect();
     CHECK(!adapter.isConnected(), "disconnect");
 
