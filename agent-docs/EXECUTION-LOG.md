@@ -425,3 +425,36 @@ split). ZIP now uses the default relative prefix (portable layout).
 
 ### Resume
 - PAUSE-STATE.md 'EXACT resume steps' (add 2 DLLs, recursive closure verifier, GUI re-test, then 0xC0000005 if persists).
+
+---
+
+## Session: Task 36 CI MongoDB strategy + full-matrix regression on final RC bits (2026-12-04, continued)
+
+1. **Full smoke matrix on the final release bits** (8514a9ce build):
+   ALL PASS on 4.2.24/5.0.33/6.0.28/7.0.48/8.0.38/9.0.8, exit 0 per container.
+2. **Task 36** (`670868fc`) - `agent-docs/14-CI-MONGODB-STRATEGY.md` + CI wiring:
+   - Tiered policy: every push tests the range ends (mongo:4.2.24 + mongo:9.0.8
+     pinned images via explicit `docker run` on the Windows runner; GH service
+     containers are documented Linux-only); the full 4.2-9.0 matrix is the
+     pre-freeze release gate on the pinned local containers.
+   - `mongodb-smoke` matrix job added to ci.yml (builds adapters in the CI
+     tree; readiness probe via the image's own client - legacy mongo on 4.2,
+     mongosh on 9.0; smoke via the parameterized script; mongosh npm layout
+     handled through ROBO3T_MONGOSH_JS).
+   - `build-shell-smoke.ps1` parameterized (-SourceDir/-BuildTreeDir/
+     -VcpkgInstalledDir; defaults unchanged) and made CI-robust: cl.exe
+     discovery chain (VCToolsInstallDir -> pinned 14.38 path -> vswhere) plus
+     vcvars64.bat environment import when INCLUDE is empty (walks up from the
+     matched cl.exe to <root>\VC\Auxiliary\Build\vcvars64.bat). Fixed en route:
+     Join-Path on null VCToolsInstallDir threw under EAP=Stop; wrong vsRoot
+     level count missed vcvars64.bat.
+   - Smoke test: ROBO3T_MONGOSH_JS env override for the mongosh entry script
+     path (CI npm layout differs from dev machine).
+   - Local evidence: default-path ALL PASS exit 0; explicit-params ALL PASS
+     exit 0; no-MSVC-env (CI-like) ALL PASS exit 0 after the discovery fix.
+   - Pending: the mongodb-smoke job has not executed on GitHub (no runner
+     access) - first CI run validates Linux mongo containers on the Windows
+     runner and the npm-mongosh layout.
+
+### Commits
+- `670868fc` test/build: Task 36 CI MongoDB strategy

@@ -63,7 +63,7 @@ Evidence: `shell_adapter_smoke.cpp` extended (17 new/categorized checks) — RED
 
 | # | Task | Priority | Status |
 |---|------|----------|--------|
-| 19 | NSIS installer + Portable ZIP via CPack | Critical | **Done with correction (`25c04304`)** — original config was unparseable by CPack (unterminated string from `"C:\"` prefix + fictional CPACK_* vars); packaging had been validated with a manual 7z zip, not CPack. Fixed: real CPack vars only; CPack ZIP now produces package/RobomongoModern-2.0.0-win64.zip exit 0 (67 entries, relative layout, exe/licenses/notices/bridge.js included). NSIS evidence pending CI run (makensis not installed locally) |
+| 19 | NSIS installer + Portable ZIP via CPack | Critical | **Done with correction (`25c04304`)** — original config was unparseable by CPack (unterminated string from `"C:\"` prefix + fictional CPACK_* vars); packaging had been validated with a manual 7z zip, not CPack. Fixed: real CPack vars only; CPack ZIP now produces package/Robo3T-2.0.0-win64.zip exit 0 (69 entries incl. double-conversion/pcre2-16 after `8514a9ce`; exe/licenses/notices/bridge.js included). NSIS evidence pending CI run (makensis not installed locally) |
 | 20 | Settings migration (legacy → modern) | High | **Done** — DpapiCredentialStore integrated in SettingsManager; legacy config file loading (0.8.5+) works; credential migration from SimpleCrypt to DPAPI implemented in `migrateFromLegacy()`; config file format version updated to 2.0; backward compatibility maintained |
 | 21 | Clean Windows 10/11 x64 validation | Critical | **Not started (VM) — local pre-validation PASSED**: packaged ZIP launches self-contained (PATH contains only the package dir) with fresh APPDATA and shows a real GUI window; full clean-VM pass still requires an external machine |
 | 38 | **Fix staged/packaged runtime closure: add `double-conversion.dll` + `pcre2-16.dll` (Qt5Core deps, user-confirmed dialogs), build recursive import-closure verifier, re-test GUI launch; then chase EventLog 0xC0000005 @0x10458 if it persists** | Critical | **Not started — RESUME FROM HERE (see PAUSE-STATE.md)** |
@@ -102,9 +102,8 @@ Evidence: `shell_adapter_smoke.cpp` extended (17 new/categorized checks) — RED
 | 33 | GitHub Actions CI pipeline (build, test, matrix) | High | **Done** - Created comprehensive CI pipeline (build, test, packaging, SBOM/license report, deployment) |
 | 34 | Code signing certificate procurement | Medium | Not started |
 | 35 | Minimum Windows 10 build determination | Medium | **In progress** - Determine minimum Windows 10 version required, test ISO versions |
-| 36 | Exact CI image strategy per MongoDB version | Medium | Not started |
+| 36 | Exact CI image strategy per MongoDB version | Medium | **Done locally (`670868fc`)** — `agent-docs/14-CI-MONGODB-STRATEGY.md`: tiered matrix (CI gate = 4.2.24 + 9.0.8 pinned images every push; release gate = full 4.2–9.0 matrix on pinned local containers), no floating tags; `mongodb-smoke` job wired into ci.yml; `build-shell-smoke.ps1` parameterized + CI-robust cl.exe discovery (vswhere + vcvars64 import, verified no-MSVC-env) + `ROBO3T_MONGOSH_JS` override in smoke test; default-path regression ALL PASS. CI-run validation pending GitHub |
 | 37 | **Build optimization: CMake presets (VS + Ninja), FAST/NORMAL/FULL workflow, install-rule repairs** | High | **Done (2026-12-04)** - `CMakePresets.json`, `build-scripts/build-workflow.ps1`, `agent-docs/13-BUILD-WORKFLOW.md`; Ninja full build 139.7 s vs ~11 min; no-change incremental 0.6 s/0 steps; deps reused from shared `vcpkg_installed` (0 reinstalls); tests 2/2 both trees; install staging repaired (OpenSSL 3 + Qt-module existence guards). Rules enforced in `AGENTS.md` ("Build Optimization and Execution Rules"). Evidence: `agent-docs/EXECUTION-LOG.md` |
-| 36 | Exact CI image strategy per MongoDB version | Medium | Not started |
 
 ---
 
