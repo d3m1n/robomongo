@@ -233,4 +233,135 @@ When the final objective is genuinely reached, provide a final report separating
 - known limitations;
 - remaining external actions.
 
+## 13. Engineering Safeguards (Required by Project Policy)
+
+The following safeguards are MANDATORY and enforce the skills installed in `.opencode/skills/`. Violations are process failures.
+
+### 13.1 Systematic Debugging Before Retry (skill: systematic-debugging)
+
+**Rule**: ALWAYS find root cause before attempting fixes. Symptom fixes are failure.
+
+**Iron Law**: `NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST`
+
+When a command fails, test fails, or build breaks:
+1. **Read error messages completely** — stack traces, line numbers, error codes
+2. **Reproduce consistently** — exact steps, every time
+3. **Check recent changes** — `git diff`, recent commits, dependency changes
+4. **Gather evidence at component boundaries** — log inputs/outputs at each layer
+5. **Trace data flow backward** — where does bad value originate?
+
+**Red Flags — STOP and follow process:**
+- "Quick fix for now, investigate later"
+- "Just try changing X and see if it works"
+- "Add multiple changes, run tests"
+- "Skip the test, I'll manually verify"
+- "It's probably X, let me fix that"
+- "One more fix attempt" (after 2+ failures)
+
+**If 3+ fixes failed**: Question the architecture — STOP and discuss with human partner before attempting more fixes.
+
+### 13.2 No Repeated Identical Commands Without Changed Condition
+
+**Rule**: Maximum two attempts before root-cause investigation.
+
+| Attempt | Action Required |
+|---------|----------------|
+| 1st failure | Gather evidence, form hypothesis |
+| 2nd failure | Test hypothesis with minimal change |
+| 3rd failure | **STOP** — full root cause investigation required |
+
+Running the same failing command 3+ times without changing anything is prohibited.
+
+### 13.3 Test-First Development for Bug Fixes (skill: test-driven-development)
+
+**Iron Law**: `NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST`
+
+For EVERY bug fix:
+1. Write failing test reproducing the bug (RED)
+2. Watch it fail for the expected reason
+3. Write minimal code to pass (GREEN)
+4. Run test, confirm pass
+5. Refactor if needed (REFACTOR)
+
+**Red Flags — STOP and start over:**
+- Code before test
+- Test passes immediately (didn't watch it fail)
+- "I'll write tests after"
+- "Already manually tested it"
+- Rationalizing "just this once"
+
+### 13.4 Independent Code Review for Significant Changes (skills: reviewing-local-changes, receiving-code-review)
+
+**Rule**: No significant change lands without review.
+
+**Significant changes include:**
+- Adapter interface changes (IMongoAdapter, IShellAdapter)
+- Build system changes (CMakeLists.txt, vcpkg.json)
+- Security-relevant code (auth, TLS, credential handling)
+- MongoDB compatibility logic
+- Cross-platform or cross-version behavior changes
+
+**Review Process:**
+1. Spec compliance review first (does code match requirements?)
+2. Code quality review second (patterns, correctness, maintainability)
+3. Security review third (when task touches security-relevant code)
+
+**Sub-agent workflow** (skill: subagent-driven-development):
+- Fresh implementer sub-agent per task
+- Spec reviewer sub-agent confirms compliance
+- Code quality reviewer sub-agent approves
+- Security reviewer sub-agent blocks on Critical/High findings
+- All reviews must pass before task marked complete
+
+### 13.5 Real Build and Test Evidence Before Declaring Completion (skill: verifying-before-completion)
+
+**Iron Law**: `NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE`
+
+**Before ANY completion claim:**
+1. Identify the command that proves the claim
+2. Run the FULL command fresh
+3. Read complete output, check exit code, count failures
+4. Verify output confirms the claim
+5. ONLY THEN make the claim with evidence
+
+**Not sufficient as evidence:**
+- Previous test run
+- "Should pass"
+- Linter passing (≠ compiler)
+- Agent success reports
+- Partial verification
+
+**Required evidence by claim type:**
+| Claim | Required Evidence |
+|-------|------------------|
+| Tests pass | Test command output: 0 failures |
+| Build succeeds | Build command: exit 0, executable produced |
+| Bug fixed | Original symptom test: passes |
+| Regression covered | Red-green cycle verified |
+| MongoDB compatible | Integration test matrix: ALL PASS on 4.2-9.0 |
+| Clean machine works | Fresh VM install + launch + connect + query |
+
+### 13.6 No Claiming Success Without Verification
+
+**Red Flags — STOP:**
+- Using "should", "probably", "seems to"
+- Expressing satisfaction before verification ("Great!", "Perfect!", "Done!")
+- About to commit/push/PR without verification
+- Trusting agent success reports
+- Relying on partial verification
+
+**Verification Checklist (from skill: verifying-before-completion):**
+```
+Completion gate:
+- [ ] Each material claim matched to evidence observed after final change
+- [ ] Every acceptance item in session todo list complete
+- [ ] Every open Hunk review thread handled or reported
+- [ ] Background processes stopped
+- [ ] Affected callsites, tests, docs, generated artifacts updated
+```
+
+If any item is blocked, report work remains — do not claim completion.
+
+---
+
 **Final rule: Your job is to finish the project. Do not stop just because you have finished the current step.**
