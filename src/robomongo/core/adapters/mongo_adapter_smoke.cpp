@@ -7,6 +7,7 @@
 
 #include "MongoAdapter.h"
 
+#include <algorithm>
 #include <iostream>
 
 using namespace robomongo::adapters;
@@ -84,6 +85,12 @@ int main(int argc, char** argv) {
     // Cleanup and disconnect.
     auto del = adapter.deleteOne(db, coll, filter, DeleteOptions{});
     CHECK(del.ok && del.value->deletedCount == 1, "deleteOne removes 1");
+
+    // listCollections sees the scratch database created above.
+    auto cols = adapter.listCollections(db);
+    CHECK(cols.ok && !cols.value->empty(), "listCollections returns the scratch collection");
+    CHECK(cols.ok && std::find(cols.value->begin(), cols.value->end(), "items") != cols.value->end(),
+          "listCollections includes 'items'");
 
     adapter.disconnect();
     CHECK(!adapter.isConnected(), "disconnect");

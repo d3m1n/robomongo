@@ -517,10 +517,38 @@ namespace Robomongo
     void MongoWorker::handle(LoadCollectionNamesRequest *event)
     {
         try {
-            boost::scoped_ptr<MongoClient> client(getClient());
-            auto const& namespaces = client->getCollectionNamesWithDbname(event->databaseName());
-            std::vector<MongoCollectionInfo> const& collInfos = client->runCollStatsCommand(namespaces);
-            client->done();
+            std::vector<MongoCollectionInfo> collInfos;
+
+            // Modern-driver path first; legacy fallback mirrors the database
+            // list flow in getDatabaseNamesSafe(). Names are stored as full
+            // namespaces ("db.collection"), matching the legacy client.
+            std::vector<std::string> namespaces;
+            bool fetchedViaAdapter = false;
+            if (auto *adapter = ensureMongoAdapter()) {
+                auto result = adapter->listCollections(event->databaseName());
+                if (result.ok) {
+                    for (auto const& name : *result.value)
+                        namespaces.push_back(event->databaseName() + '.' + name);
+                    std::sort(namespaces.begin(), namespaces.end());
+                    fetchedViaAdapter = true;
+                } else {
+                    sendLog(this, LogEvent::RBM_WARN,
+                            "MongoAdapter listCollections failed (" + result.error + "), falling back to legacy driver");
+                }
+            }
+            if (!fetchedViaAdapter) {
+                boost::scoped_ptr<MongoClient> client(getClient());
+                namespaces = client->getCollectionNamesWithDbname(event->databaseName());
+                client->done();
+            }
+
+            // Same as MongoClient::runCollStatsCommand: collection stats are
+            // intentionally skipped to keep the list load fast.
+            for (auto const& ns : namespaces) {
+                MongoCollectionInfo info(ns);
+                if (info.ns().isValid())
+                    collInfos.push_back(info);
+            }
             reply(event->sender(), new LoadCollectionNamesResponse(this, event->databaseName(), collInfos));
         } catch(const std::exception &ex) {
             reply(event->sender(), new LoadCollectionNamesResponse(this, EventError(ex.what())));
