@@ -1,6 +1,6 @@
 # Implementation Status — Robo 3T Modernization
 
-**Last Updated:** 2026-12-04 (Task 17 landed `0b98b4cf`; Task 23 SBOM done `0861ed27`; CPack packaging blocker fixed `25c04304` — ZIP verified, NSIS pending CI)  
+**Last Updated:** 2026-12-04 (Task 17 landed `0b98b4cf`; Task 23 SBOM `0861ed27`; CPack fix `25c04304`; install rules `e463c66d`; **Task 22 branding `e8aa8f7d` — artifact Robo3T-2.0.0-win64.zip, packaged-app launch test PASS**)  
 **Current Phase:** 5 — Windows Productization (Phases 0-4 complete)  
 **Branch:** `checkpoint/modernization-phase-2`
 

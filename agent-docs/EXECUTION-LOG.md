@@ -312,3 +312,42 @@ split). ZIP now uses the default relative prefix (portable layout).
 
 ### Commits
 - `0b98b4cf` feat: shell adapter cancellation, error handling, startup hardening (Task 17)
+
+---
+
+## Session: install-rules landing, Task 22 branding, packaged-app launch test (2026-12-04, continued)
+
+1. **Landed the previous session's uncommitted install rules** (`e463c66d`):
+   vcpkg runtime DLL closure (dumpbin-verified) + bridge/bridge.js install.
+   Without these the committed tree produced an incomplete package (the
+   earlier ZIP evidence had depended on uncommitted rules). Fresh evidence:
+   install target exit 0; cpack ZIP exit 0; 67 entries incl. exe/notices/
+   bridge.js/mongocxx/libssh2/Qt DLLs.
+2. **Task 22 - branding centralization** (`e8aa8f7d`): BrandConfig.cmake now
+   drives CPack identity (artifact renamed to Robo3T-2.0.0-win64.zip),
+   exe version resource (de-hardcoded "3T Software Labs Ltd, 2014-2017" ->
+   PRODUCT_PUBLISHER + computed year), CURRENT_YEAR computed globally
+   (Windows/Linux copyright strings previously ended with an empty year),
+   literal compile definitions -> PRODUCT_* values, duplicate include/def
+   removed. Deliberately unchanged: project() name (legacy data paths),
+   PRODUCT_APP_ID, update URL placeholders.
+   Evidence: rebuild exit 0 (97.4 s); exe VersionInfo checked; cpack exit 0;
+   ctest 2/2.
+3. **Packaged-app launch test PASS** (supports tasks 19/21, not a
+   clean-machine substitute): Robo3T-2.0.0-win64.zip extracted to a temp
+   dir; robo3t.exe started (alive 6 s, 29.6 MB working set, force-stopped).
+4. **run-dev.ps1 landed with fixes**: [bool]$Launch (documented
+   "-Launch $false" usage now binds under `powershell -File`; the switch
+   variant leaked the value into positional -InstallDir) and the $Launch
+   parameter is now actually honored (previously declared but ignored -
+   the GUI always launched).
+5. PowerShell lesson recorded: `cmake ... 2>&1 | Select-String` can
+   produce a bogus $LASTEXITCODE (-1); verify exit codes unpiped.
+
+### Next actions
+- All remaining backlog items require external input: 21 (clean machine),
+  CI validation of the rewritten pipeline (GitHub run), 34 (code signing
+  cert), 25-28 (freeze/manual testing/draft release - user approvals),
+  35 (Windows ISO testing), 36 (CI image strategy - GitHub-dependent).
+- Next local candidate after CI validation: 24/27 (freeze scope, changelog
+  drafts) - recommended for a single-owner session.
